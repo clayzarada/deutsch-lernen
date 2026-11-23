@@ -73,7 +73,7 @@ $('#p-generate').addEventListener('click', e => {
   const id = +$('#p-chapter').value;
   if (!id) return toast('Pick a chapter first', 'error');
   const before = $('#p-set').innerHTML;
-  $('#p-set').innerHTML = loading('Writing new exercises for this chapter. This takes 20-60 seconds...');
+  $('#p-set').innerHTML = loading('Writing new exercises for this chapter. This takes 20-60 seconds...', 'list');
   busy(e.currentTarget, 'Writing exercises...', async () => {
     try {
       renderSet(await api(`/chapters/${id}/exercises`, { method: 'POST', body: { count: +$('#p-count').value, focus: $('#p-focus').value } }));

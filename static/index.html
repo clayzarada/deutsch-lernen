@@ -49,7 +49,7 @@
       <div><p class="eyebrow" id="today-date"></p><h1 id="today-greeting">Hallo!</h1></div>
     </header>
     <div id="home-hero"></div>
-    <div id="home-next" class="home-next"></div>
+    <div id="home-next" class="home-next" data-skel="block"></div>
     <div id="setup"></div>
     <div class="today-grid">
       <div class="panel plan-panel">
@@ -62,18 +62,18 @@
           <button type="submit" data-icon="sparkles"><span>Plan my day</span></button>
           <button type="button" id="plan-quick" class="ghost" data-icon="list" title="Built from your flashcards, mistakes, book and courses by simple rules. Instant, no AI."><span>Quick plan (free)</span></button>
         </form>
-        <div id="plan"></div>
+        <div id="plan" data-skel="list"></div>
       </div>
       <div class="side-stack">
         <div id="today-progress"></div>
-        <div id="today-journey"></div>
-        <div class="panel"><h2>This week</h2><div id="week-chart" class="week-chart"></div></div>
-        <div class="panel"><h2>Last 12 weeks</h2><div id="today-cal"></div></div>
-        <div class="panel"><h2>Weak spots</h2><p class="muted small">Topics you get wrong most (last 30 days)</p><div id="weak-topics"></div></div>
+        <div id="today-journey" data-skel="block"></div>
+        <div class="panel"><h2>This week</h2><div id="week-chart" class="week-chart" data-skel="chart"></div></div>
+        <div class="panel"><h2>Last 12 weeks</h2><div id="today-cal" data-skel="block"></div></div>
+        <div class="panel"><h2>Weak spots</h2><p class="muted small">Topics you get wrong most (last 30 days)</p><div id="weak-topics" data-skel="lines"></div></div>
       </div>
     </div>
     <h2 class="section-title">Today in numbers</h2>
-    <div id="stat-tiles" class="tiles"></div>
+    <div id="stat-tiles" class="tiles" data-skel="tiles"></div>
   </section>
 
   <!-- PROGRESS: honest measurement of what the learner can do -->
@@ -82,16 +82,16 @@
       <div><p class="eyebrow">What you can really do, measured</p><h1>Progress</h1></div>
     </header>
     <div id="lv-check" class="hidden"></div>
-    <div id="lv-body"></div>
+    <div id="lv-body" data-skel="tiles"></div>
   </section>
 
   <!-- COURSE -->
-  <section id="view-course" class="view hidden"><div id="course-box"></div></section>
+  <section id="view-course" class="view hidden"><div id="course-box" data-skel="cards"></div></section>
 
   <!-- READING ROOM -->
   <section id="view-reading" class="view hidden">
     <header class="page-head"><div><p class="eyebrow">Comprehensible input at your level</p><h1>Reading room</h1></div></header>
-    <div id="rr-box"></div>
+    <div id="rr-box" data-skel="cards"></div>
   </section>
 
   <!-- LIBRARY -->
@@ -100,7 +100,7 @@
       <div><p class="eyebrow">Your textbooks</p><h1>Books</h1></div>
       <label class="button" data-icon="upload"><span>Import document</span><input id="pdf-input" type="file" accept=".pdf,.html,.htm,.md,.txt" multiple hidden></label>
     </header>
-    <div id="book-list" class="book-grid"></div>
+    <div id="book-list" class="book-grid" data-skel="cards"></div>
     <p class="muted small center drop-hint">Drag files onto this page to import them. PDFs work best; HTML, Markdown and text files (like a Google Takeout export from Gemini Notebook) are turned into PDFs.</p>
   </section>
 
@@ -201,7 +201,7 @@
           </div>
           <button id="p-generate" class="wide" data-icon="sparkles"><span>Generate exercises</span></button>
         </div>
-        <div class="panel"><h2>Your sets</h2><div id="p-sets"></div></div>
+        <div class="panel"><h2>Your sets</h2><div id="p-sets" data-skel="list"></div></div>
       </div>
       <div class="panel main-col" id="p-set"></div>
     </div>
@@ -213,15 +213,15 @@
       <div><p class="eyebrow" id="dv-eyebrow">Mission: master the endings</p><h1 id="dv-title">Declensions</h1></div>
       <div class="tabs" id="dv-tabs"><button data-dv="journey">Journey</button><button data-dv="free">Free practice</button></div>
     </header>
-    <div id="dv-journey"></div>
+    <div id="dv-journey" data-skel="block"></div>
     <div id="dv-free" class="split hidden">
-      <div class="side-col" id="dc-side"></div>
+      <div class="side-col" id="dc-side" data-skel="list"></div>
       <div class="main-col">
         <div class="dc-bar">
           <div class="tabs" id="dc-sub"><button data-sub="drill">Drill</button><button data-sub="tables">Tables</button><button data-sub="order" class="hidden">Word order</button><button data-sub="nouns">Nouns</button><button data-sub="numbers">Numbers</button></div>
           <button id="dc-sprint" class="ghost" data-icon="clock"><span>60-second sprint</span></button>
         </div>
-        <div id="dc-main"></div>
+        <div id="dc-main" data-skel="block"></div>
       </div>
     </div>
   </section>
@@ -233,7 +233,7 @@
       <label class="gr-search"><input id="gr-q" type="search" aria-label="Search the grammar" autocomplete="off" spellcheck="false" placeholder="Search a topic or a German word (wegen, dessen)"></label>
     </header>
     <div class="split">
-      <div class="side-col"><div class="panel"><div id="gr-levels" class="gr-levels" role="group" aria-label="Level"></div><div id="gr-list"></div></div></div>
+      <div class="side-col"><div class="panel"><div id="gr-levels" class="gr-levels" role="group" aria-label="Level"></div><div id="gr-list" data-skel="list"></div></div></div>
       <div class="main-col" id="gr-topic"></div>
     </div>
   </section>
@@ -242,8 +242,8 @@
   <section id="view-writing" class="view hidden">
     <header class="page-head"><div><p class="eyebrow">Marked like the Goethe writing paper</p><h1>Writing</h1></div></header>
     <div class="split">
-      <div class="side-col" id="w-side"></div>
-      <div class="panel main-col w-main" id="w-main"></div>
+      <div class="side-col" id="w-side" data-skel="list"></div>
+      <div class="panel main-col w-main" id="w-main" data-skel="block"></div>
     </div>
   </section>
 
@@ -258,7 +258,7 @@
         <label class="inline-select">Review<select id="rv-scope"></select></label>
         <div id="rv-mode"></div>
       </div>
-      <div id="review-box"></div>
+      <div id="review-box" data-skel="block"></div>
       <p class="muted small center keys" id="rv-keys">
         <kbd>Enter</kbd> show answer &nbsp; <kbd>1</kbd> Again &nbsp; <kbd>2</kbd> Hard &nbsp; <kbd>3</kbd> Good &nbsp; <kbd>4</kbd> Easy</p>
       <div id="rv-stats"></div>
@@ -279,11 +279,11 @@
         <div id="cb-words-box" class="hidden"></div>
         <details class="add-card"><summary>Add a card by hand</summary><div id="cb-new"></div></details>
       </div>
-      <div id="cb-list"></div>
+      <div id="cb-list" data-skel="list"></div>
     </div>
     <div id="tab-library" class="tab hidden">
       <p class="muted lib-intro">Ready-made decks that need no book and no AI. A pack's cards go in behind your other new cards, so your daily new-card limit still applies. Cards you already have are skipped.</p>
-      <div id="lib-list"></div>
+      <div id="lib-list" data-skel="cards"></div>
     </div>
     <div id="tab-anki" class="tab hidden">
       <div class="panel narrow">
@@ -332,7 +332,7 @@
           <button id="l-generate" class="wide" data-icon="sparkles"><span>Make episode</span></button>
           <p class="muted small hint">Claude writes a script from the chapter at your level; Google Gemini voices it.</p>
         </div>
-        <div class="panel"><h2>Your audio</h2><div id="l-list"></div></div>
+        <div class="panel"><h2>Your audio</h2><div id="l-list" data-skel="list"></div></div>
       </div>
       <div class="panel main-col" id="l-player"></div>
     </div>
@@ -346,7 +346,7 @@
     </header>
     <div class="split">
       <div class="side-col">
-        <div class="panel"><h2>Topics</h2><div id="mk-topics"></div></div>
+        <div class="panel"><h2>Topics</h2><div id="mk-topics" data-skel="list"></div></div>
         <div class="panel">
           <h2>How it works</h2>
           <p class="muted small">Wrong answers from practice sets and checked textbook pages land here automatically. When you make the same mistake again it's counted, so the top of the list shows your real weak spots.</p>
@@ -355,7 +355,7 @@
       </div>
       <div class="main-col">
         <div class="mk-bar" id="mk-bar"></div>
-        <div id="mk-list"></div>
+        <div id="mk-list" data-skel="list"></div>
       </div>
     </div>
   </section>
@@ -367,7 +367,7 @@
       <button id="coach-clear" class="ghost" data-icon="trash"><span>Clear chat</span></button>
     </header>
     <div class="coach-wrap">
-      <details class="panel progress-panel" open><summary>Your progress</summary><div id="coach-progress"></div></details>
+      <details class="panel progress-panel" open><summary>Your progress</summary><div id="coach-progress" data-skel="chart"></div></details>
       <div id="coach-log" class="chat"></div>
       <form id="coach-form" class="chat-form">
         <textarea id="coach-input" rows="1" placeholder="Ask about your progress, what to focus on, a video for this week's grammar..."></textarea>
@@ -392,7 +392,7 @@
       <input id="res-notes" placeholder="Notes: level, what it's good for">
       <button type="submit" data-icon="plus"><span>Add</span></button>
     </form>
-    <div id="res-list" class="res-grid"></div>
+    <div id="res-list" class="res-grid" data-skel="cards"></div>
   </section>
 
   <!-- SETTINGS -->
@@ -465,14 +465,14 @@
       </div>
       <div class="panel">
         <h2>AI costs</h2>
-        <div id="usage-box"></div>
+        <div id="usage-box" data-skel="lines"></div>
         <div class="two"><label>Monthly budget in US$ (optional)<input id="s-budget" type="number" min="0" step="0.5" placeholder="No limit"></label>
           <p class="muted small budget-note">When this month's estimated spending reaches the budget, Claude features pause until the 1st. Save settings to apply.</p></div>
       </div>
       <div class="panel">
         <h2>Backups</h2>
         <p class="muted small">The app backs up your progress automatically once a day and keeps the last 14. Restoring first backs up what you have now, so it can be undone.</p>
-        <div id="backup-box"></div>
+        <div id="backup-box" data-skel="list"></div>
         <h3 class="backup-file-head">Backup file</h3>
         <p class="muted small">Everything in one file (progress, cards, answers, books and audio) to keep somewhere safe or move to another computer. Your API keys aren't included.</p>
         <div class="backup-file-actions">

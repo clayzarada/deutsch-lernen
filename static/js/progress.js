@@ -20,7 +20,7 @@ const L = i => (i == null ? null : data?.levels?.[i] || ['A1', 'A2', 'B1', 'B2',
 const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 async function loadProgress() {
-  if (!data) $('#lv-body').innerHTML = loading('Adding up your progress...');
+  if (!data) $('#lv-body').innerHTML = loading('Adding up your progress...', 'tiles');
   data = await api('/level');
   render();
 }

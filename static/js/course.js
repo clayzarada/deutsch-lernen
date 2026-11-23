@@ -11,7 +11,7 @@ registerView('course', loadCourse);
 async function loadCourse() {
   if (S.courseLesson) { const id = S.courseLesson; S.courseLesson = null; return openLesson(id); }
   if (C.lesson || C.test) return C.test ? renderTest() : renderLesson();
-  if (!C.overview) $('#course-box').innerHTML = loading('Opening the course...');
+  if (!C.overview) $('#course-box').innerHTML = loading('Opening the course...', 'cards');
   C.overview = await api('/lessons');
   renderList();
 }
@@ -129,7 +129,7 @@ function renderLesson() {
 
 // ---------- the level test (same questions and screen as a lesson quiz) ----------
 async function openTest(level) {
-  $('#course-box').innerHTML = loading('Putting the test together...');
+  $('#course-box').innerHTML = loading('Putting the test together...', 'list');
   C.test = await api(`/levels/${level}/test`);
   C.lesson = null;
   Object.assign(C, { step: 'quiz', startedAt: Date.now() });

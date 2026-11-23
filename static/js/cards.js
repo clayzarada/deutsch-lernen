@@ -442,7 +442,7 @@ $('#ai-preview').addEventListener('click', e => {
 
 // ---------- pack library ----------
 async function loadLibrary() {
-  if (!$('#lib-list').innerHTML) $('#lib-list').innerHTML = loading('Opening the library...');
+  if (!$('#lib-list').innerHTML) $('#lib-list').innerHTML = loading('Opening the library...', 'cards');
   const { packs } = await api('/packs');
   const groups = [['Words', 'Vocabulary'], ['Topics', 'By topic'], ['Grammar', 'Grammar']];
   $('#lib-list').innerHTML = groups.map(([g, title]) => `<h2 class="lib-group">${title}</h2><div class="lib-grid">${

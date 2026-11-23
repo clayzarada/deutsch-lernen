@@ -26,7 +26,7 @@ async function loadLibrary() {
   R.text = null;
   pageHead(true);
   stopSpeech();
-  $('#rr-box').innerHTML = loading('Opening the reading room...');
+  $('#rr-box').innerHTML = loading('Opening the reading room...', 'cards');
   R.data = await api('/readingroom');
   renderLibrary();
 }

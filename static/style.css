@@ -1421,3 +1421,40 @@ body[data-nav="side"] #nav a[data-section].active::before { display: none; }
   .tabs { flex-wrap: wrap; max-width: 100%; }
   .course-progress { align-items: flex-start; min-width: 0; width: 100%; }
 }
+
+/* ============ skeleton loaders ============
+   Grey shapes of the coming content with a soft shimmer. They fade in after a short pause, so a fast load
+   never flashes them. An element with data-skel shows one while it's empty; loading() adds one under its message. */
+.loading { flex-direction: column; align-items: stretch; gap: 14px; }
+.loading-msg { display: flex; align-items: center; gap: 12px; margin: 0; }
+[data-skel]:empty {
+  position: relative; overflow: hidden; display: block; background: var(--sunken); border-radius: var(--r-sm);
+  min-height: 96px; opacity: 0; animation: skel-in .25s ease .15s forwards;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+[data-skel]:empty::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--surface) 55%, transparent) 50%, transparent 80%);
+  animation: skel-shine 1.5s ease-in-out .4s infinite;
+}
+[data-skel="lines"]:empty { min-height: 92px;
+  -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 12px, transparent 12px 26px), linear-gradient(to right, #000 88%, transparent 88%);
+  mask-image: repeating-linear-gradient(to bottom, #000 0 12px, transparent 12px 26px), linear-gradient(to right, #000 88%, transparent 88%); }
+[data-skel="list"]:empty { min-height: 232px;
+  -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 46px, transparent 46px 58px);
+  mask-image: repeating-linear-gradient(to bottom, #000 0 46px, transparent 46px 58px); }
+[data-skel="cards"]:empty { min-height: 372px;
+  -webkit-mask-image: repeating-linear-gradient(to bottom, #000 0 178px, transparent 178px 194px), repeating-linear-gradient(to right, #000 0 calc(33.33% - 12px), transparent calc(33.33% - 12px) 33.33%);
+  mask-image: repeating-linear-gradient(to bottom, #000 0 178px, transparent 178px 194px), repeating-linear-gradient(to right, #000 0 calc(33.33% - 12px), transparent calc(33.33% - 12px) 33.33%); }
+[data-skel="tiles"]:empty { min-height: 78px;
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 calc(25% - 12px), transparent calc(25% - 12px) 25%);
+  mask-image: repeating-linear-gradient(to right, #000 0 calc(25% - 12px), transparent calc(25% - 12px) 25%); }
+[data-skel="chart"]:empty { min-height: 110px;
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 calc(14.28% - 8px), transparent calc(14.28% - 8px) 14.28%), linear-gradient(to top, #000 78%, transparent 78%);
+  mask-image: repeating-linear-gradient(to right, #000 0 calc(14.28% - 8px), transparent calc(14.28% - 8px) 14.28%), linear-gradient(to top, #000 78%, transparent 78%); }
+[data-skel="block"]:empty { min-height: 160px; border-radius: var(--r); }
+.side-col [data-skel="list"]:empty, .side-stack [data-skel="list"]:empty { min-height: 174px; }
+.side-col [data-skel="block"]:empty, .side-stack [data-skel="block"]:empty, .side-stack [data-skel="chart"]:empty { min-height: 92px; }
+@keyframes skel-in { to { opacity: 1; } }
+@keyframes skel-shine { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { [data-skel]:empty { animation: none; opacity: 1; } [data-skel]:empty::after { display: none; } }

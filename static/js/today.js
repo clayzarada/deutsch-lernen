@@ -306,7 +306,7 @@ $('#plan-quick').addEventListener('click', e => busy(e.currentTarget, 'Planning.
 
 $('#plan-form').addEventListener('submit', e => {
   e.preventDefault();
-  $('#plan').innerHTML = loading('Your coach is looking at your progress and planning today. This can take up to a minute...');
+  $('#plan').innerHTML = loading('Your coach is looking at your progress and planning today. This can take up to a minute...', 'list');
   busy($('#plan-form button[type=submit]'), 'Planning...', async () => {
     try {
       renderPlan(await api('/plan/generate', { method: 'POST', body: { minutes: +$('#plan-minutes').value, note: $('#plan-note').value } }));

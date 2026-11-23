@@ -150,8 +150,15 @@ export async function busy(btn, label, fn) {
   finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = old; } }
 }
 
-export function loading(text) {
-  return `<div class="loading"><span class="spin"></span>${esc(text)}</div>`;
+// A message with a placeholder of the coming content (kind: lines, list, cards, tiles, chart, block).
+export function loading(text, kind = 'lines') {
+  return `<div class="loading"><p class="loading-msg"><span class="spin"></span>${esc(text)}</p>${skeleton(kind)}</div>`;
+}
+
+// A grey shimmering placeholder shaped like the content that's coming. Containers in the page can also carry
+// data-skel="kind": they show it by themselves for as long as they're empty (see style.css).
+export function skeleton(kind = 'lines') {
+  return `<div data-skel="${kind}" aria-hidden="true"></div>`;
 }
 
 export function emptyState(iconName, title, text = '') {
