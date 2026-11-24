@@ -21,6 +21,7 @@ function cardTab(tab) {
   if (tab === 'review') loadReview();
   if (tab === 'browse') loadBrowse();
   if (tab === 'library') loadLibrary();
+  if (tab === 'sort') loadSort();
   if (tab === 'anki') $('#anki-scope').innerHTML = chapterOptions(S.cardScope || '', { all: true });
 }
 $$('[data-tab]').forEach(b => b.addEventListener('click', () => cardTab(b.dataset.tab)));
@@ -62,10 +63,12 @@ async function loadReview() {
 $('#rv-scope').addEventListener('change', e => { S.reviewScope = e.target.value; R.extraNew = 0; loadReview(); });
 
 function renderMode() {
+  const manyNew = !R.ahead && R.scope?.new >= SORT_OFFER;
   $('#rv-mode').innerHTML = R.ahead
     ? `<span class="pill-note">${icon('sparkles')}Practice mode: your answers here don't change when cards come back</span><button class="link-btn" id="rv-exit">Back to scheduled review</button>`
-    : '';
+    : manyNew ? `<span class="pill-note">${icon('cards')}${R.scope.new} new cards are waiting. Already know many of them?</span><button class="link-btn" id="rv-sort">Sort new cards</button>` : '';
   $('#rv-exit')?.addEventListener('click', () => { R.ahead = false; loadReview(); });
+  $('#rv-sort')?.addEventListener('click', () => startSort(S.reviewScope || ''));
   $('#rv-keys').innerHTML = '<kbd>Enter</kbd> show answer &nbsp; <kbd>Alt</kbd>+<kbd>H</kbd> hint &nbsp; ' + (R.ahead
     ? '<kbd>1</kbd> Again &nbsp; <kbd>2</kbd> Got it'
     : '<kbd>1</kbd> Again &nbsp; <kbd>2</kbd> Hard &nbsp; <kbd>3</kbd> Good &nbsp; <kbd>4</kbd> Easy');
@@ -251,6 +254,143 @@ document.addEventListener('keydown', e => {
   else if (R.revealed && !R.ahead && ['1', '2', '3', '4'].includes(e.key)) grade(+e.key);
 });
 
+// ---------- sorting new cards ----------
+// A big imported deck is full of words the learner already knows. Front only, one key per card: 1 Know it (retired
+// as known, comes back once in a month or two), 2 Learn it (stays new, moves to the front), 3 Skip (suspended).
+const SORT_OFFER = 200;   // the Review tab suggests sorting from this many new cards
+const SPOT_EVERY = 20;    // every 20th "Know it" asks for the meaning first
+const T = { queue: [], after: 0, left: 0, end: false, tally: { known: 0, learn: 0, skip: 0 }, undo: [], spot: null, presses: 0, chain: Promise.resolve() };
+
+export function startSort(scope = '') {
+  S.sortScope = scope;
+  cardTab('sort');
+}
+
+async function loadSort() {
+  $('#ts-scope').innerHTML = chapterOptions(S.sortScope || '', { all: true });
+  $('#ts-source').value = S.sortSource ?? '';
+  Object.assign(T, { queue: [], after: 0, left: 0, end: false, tally: { known: 0, learn: 0, skip: 0 }, undo: [], spot: null, presses: 0 });
+  $('#ts-box').innerHTML = loading('Finding new cards...', 'cards');
+  try { await fetchSort(); } catch (err) { toast(err.message, 'error'); }
+  renderSort();
+}
+
+async function fetchSort() {
+  if (T.end) return;
+  const params = { ...scopeParams(S.sortScope || ''), source: S.sortSource ?? '', after: T.after };
+  const r = await api('/cards/triage?' + queryString(params));
+  const have = new Set(T.queue.map(c => c.id));
+  T.queue.push(...r.cards.filter(c => !have.has(c.id)));
+  if (r.cards.length) T.after = r.cards[r.cards.length - 1].id;
+  else T.end = true;
+  T.left = r.left;
+}
+
+$('#ts-scope').addEventListener('change', e => { S.sortScope = e.target.value; loadSort(); });
+$('#ts-source').addEventListener('change', e => { S.sortSource = e.target.value; loadSort(); });
+$('#ts-done').addEventListener('click', () => { refreshNav(); startReview(S.sortScope || ''); });
+
+function tallyText() {
+  const t = T.tally;
+  return `${t.known} known · ${t.learn} to learn · ${t.skip} skipped`;
+}
+
+function renderSort() {
+  const box = $('#ts-box'), c = T.queue[0];
+  const sorted = T.tally.known + T.tally.learn + T.tally.skip;
+  if (!c) {
+    box.innerHTML = `<div class="flash done-card">${icon('check')}<div class="flash-front">${sorted ? 'All sorted' : 'No new cards to sort here'}</div>
+      ${sorted ? `<p>${tallyText()}</p>` : ''}<div class="row wrap center-row"><button data-ts-review>${icon('play')}Start reviewing</button></div></div>${T.undo.length ? sortUndoHtml() : ''}`;
+    $('[data-ts-review]', box).addEventListener('click', () => { refreshNav(); startReview(S.sortScope || ''); });
+    $('#ts-undo')?.addEventListener('click', undoSort);
+    return;
+  }
+  const spot = T.spot === c.id;
+  box.innerHTML = `
+    <div class="review-top"><span>${T.left} new card${T.left === 1 ? '' : 's'} left to sort</span><span class="muted">${tallyText()}</span></div>
+    <div class="flash ts-card"><div class="ts-front">${esc(c.front)}</div>
+      ${spot ? `<div class="ts-spot"><p class="muted small">Quick check: what does it mean?</p>
+        <input id="ts-meaning" placeholder="Type the meaning, then Enter" autocomplete="off" spellcheck="false"></div>` : ''}</div>
+    ${spot ? '<p class="muted small center">Enter checks it · Esc goes back</p>' : `<div class="flash-actions ts-actions">
+      <button class="grade grade-3" data-ts="known"><b>Know it</b><small>1</small></button>
+      <button class="grade grade-4" data-ts="learn"><b>Learn it</b><small>2</small></button>
+      <button class="grade ts-skip" data-ts="skip"><b>Skip</b><small>3</small></button></div>`}${T.undo.length ? sortUndoHtml() : ''}`;
+  $$('[data-ts]', box).forEach(b => b.addEventListener('click', () => sortCard(b.dataset.ts)));
+  $('#ts-undo')?.addEventListener('click', undoSort);
+  const input = $('#ts-meaning');
+  if (input) {
+    input.focus();
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); spotCheck(input.value); }
+      if (e.key === 'Escape') { e.preventDefault(); T.spot = null; renderSort(); }
+    });
+  }
+}
+
+const sortUndoHtml = () => '<p class="center rv-undo"><button class="link-btn" id="ts-undo">' + icon('undo') + 'Undo <kbd>Z</kbd></button></p>';
+
+// Loose: "to go" matches "gehen · to go, walk"; any real word of the answer found in the back is enough.
+const looseNorm = s => s.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+const FILLER = new Set(['to', 'the', 'a', 'an', 'be', 'of', 'sth', 'sb']);
+function meaningOk(typed, back) {
+  const t = looseNorm(typed), b = looseNorm(back);
+  if (!t) return false;
+  if (b.includes(t)) return true;
+  const words = new Set(b.split(' '));
+  return t.split(' ').some(w => w.length >= 3 && !FILLER.has(w) && words.has(w));
+}
+
+function spotCheck(typed) {
+  const c = T.queue[0];
+  T.spot = null;
+  if (meaningOk(typed, c.back || '')) return sortCard('known', true);
+  toast(`Not quite: ${c.back}. It stays with your new cards.`, 'error');
+  sortCard('learn', true);
+}
+
+function sortCard(action, checked = false) {
+  const c = T.queue[0];
+  if (!c) return;
+  if (action === 'known' && !checked && ++T.presses % SPOT_EVERY === 0) { T.spot = c.id; return renderSort(); }
+  T.queue.shift();
+  T.tally[action]++;
+  T.left = Math.max(0, T.left - 1);
+  // Requests go one after another, so an undo always follows the action it takes back.
+  const entry = { card: c, action };
+  entry.server = T.chain = T.chain.then(() => api('/cards/triage', { method: 'POST', body: { id: c.id, action } }))
+    .then(r => r.undo)
+    .catch(err => { toast(err.message, 'error'); return null; });
+  T.undo.push(entry);
+  if (T.undo.length > 50) T.undo.shift();
+  if (T.queue.length < 20 && !T.end) {
+    T.chain = T.chain.then(fetchSort).then(() => { if (!$('#ts-box .ts-card')) renderSort(); }).catch(() => {});
+  }
+  renderSort();
+}
+
+function undoSort() {
+  const entry = T.undo.pop();
+  if (!entry) return;
+  T.spot = null;
+  T.queue.unshift(entry.card);
+  T.tally[entry.action] = Math.max(0, T.tally[entry.action] - 1);
+  T.left++;
+  renderSort();
+  T.chain = T.chain.then(async () => {
+    const u = await entry.server;
+    if (u) await api('/cards/triage-undo', { method: 'POST', body: u });
+  }).catch(err => toast(err.message, 'error'));
+}
+
+document.addEventListener('keydown', e => {
+  if (S.view !== 'cards' || S.cardTab !== 'sort' || e.altKey) return;
+  if (e.target.closest('input, textarea, select')) return;
+  if (e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); return undoSort(); }  // Z or Ctrl+Z
+  if (e.ctrlKey || e.metaKey || T.spot) return;
+  const action = { 1: 'known', 2: 'learn', 3: 'skip' }[e.key];
+  if (action) { e.preventDefault(); sortCard(action); }
+});
+
 // ---------- browse & create ----------
 async function loadBrowse() {
   $('#cb-scope').innerHTML = chapterOptions(S.cardScope || '', { all: true });
@@ -264,6 +404,7 @@ async function loadBrowse() {
 }
 
 function cardStatus(c) {
+  if (c.suspended) return { cls: 'suspended', text: 'Suspended' };
   if (!c.due) return { cls: 'new', text: 'New' };
   if (new Date(c.due) <= Date.now()) return { cls: 'due', text: 'Due now' };
   return { cls: 'later', text: 'Back ' + whenText(c.due) };
@@ -277,14 +418,15 @@ async function loadCardList(justAdded = 0) {
   if (tricky) cards = cards.filter(c => c.lapses >= TRICKY);
   S.cardList = cards;
   const scopeName = $('#cb-scope').selectedOptions[0]?.textContent || 'All cards';
-  const counts = { new: 0, due: 0, later: 0 };
+  const counts = { new: 0, due: 0, later: 0, suspended: 0 };
   cards.forEach(c => counts[cardStatus(c).cls]++);
   const ready = counts.new + counts.due;
   const bar = `<div class="review-cta ${justAdded ? 'fresh' : ''}">
       <div class="grow">${justAdded ? `<b>${icon('check')}Added ${justAdded} cards.</b> ` : ''}
         <span>${cards.length} card${cards.length === 1 ? '' : 's'} in ${esc(scopeName)}:
-        <span class="st new">${counts.new} new</span> <span class="st due">${counts.due} due now</span> <span class="st later">${counts.later} scheduled later</span></span></div>
+        <span class="st new">${counts.new} new</span> <span class="st due">${counts.due} due now</span> <span class="st later">${counts.later} scheduled later</span>${counts.suspended ? ` <span class="st suspended">${counts.suspended} suspended</span>` : ''}</span></div>
       ${ready ? `<button data-review>${icon('play')}Review ${ready === 1 ? 'it' : 'these'} now</button>` : ''}
+      ${counts.new ? `<button class="ghost" data-sort title="Front only: mark the ones you already know, keep the rest">${icon('check')}Sort new cards</button>` : ''}
       <button class="ghost" data-practice>${icon('cards')}Practice all</button></div>`;
   const filterNote = tricky ? `<p class="pill-note filter-note">${icon('target')}Showing only tricky cards: ones you've missed ${TRICKY} or more times. Rewording them or adding a hint usually helps more than repeating them.<button class="link-btn" data-clear-filter>Show all cards</button></p>` : '';
   $('#cb-list').innerHTML = cards.length ? filterNote + bar + `<div class="card-list">${cards.map(cardRow).join('')}</div>`
@@ -292,6 +434,7 @@ async function loadCardList(justAdded = 0) {
   $('[data-clear-filter]', $('#cb-list'))?.addEventListener('click', () => { S.cardFilter = null; loadCardList(); });
   $('[data-review]', $('#cb-list'))?.addEventListener('click', () => startReview(scope));
   $('[data-practice]', $('#cb-list'))?.addEventListener('click', () => startReview(scope, { ahead: true }));
+  $('[data-sort]', $('#cb-list'))?.addEventListener('click', () => startSort(scope));
 }
 
 function cardRow(c) {
@@ -299,7 +442,7 @@ function cardRow(c) {
   return `<div class="card-row" data-id="${c.id}">
     <div class="cr-front">${esc(c.front)}</div><div class="cr-back">${esc(c.back)}${c.extra ? `<small>${esc(c.extra)}</small>` : ''}</div>
     <div class="cr-meta"><span class="chip">${esc(c.type)}</span><span class="st ${st.cls}">${st.text}</span>${isAiCard(c) ? aiTag() : ''}${c.lapses >= TRICKY ? `<span class="st due" title="Missed ${c.lapses} times">tricky</span>` : ''}</div>
-    <div class="cr-acts"><button class="icon-btn" data-edit title="Edit">${icon('edit')}</button><button class="icon-btn danger-hover" data-del title="Delete">${icon('trash')}</button></div></div>`;
+    <div class="cr-acts">${c.suspended ? '<button class="link-btn" data-unsuspend title="Bring it back into your reviews">Unsuspend</button>' : `<button class="icon-btn" data-suspend title="Suspend: never show this card">${icon('pause')}</button>`}<button class="icon-btn" data-edit title="Edit">${icon('edit')}</button><button class="icon-btn danger-hover" data-del title="Delete">${icon('trash')}</button></div></div>`;
 }
 
 $('#cb-scope').addEventListener('change', e => { S.cardScope = e.target.value; loadCardList(); });
@@ -316,6 +459,10 @@ $('#cb-list').addEventListener('click', async e => {
       if (!await confirmDialog('Delete this card?', card.front, { ok: 'Delete', danger: true })) return;
       await api(`/cards/${id}`, { method: 'DELETE' });
       row.remove();
+    } else if (e.target.closest('[data-suspend], [data-unsuspend]')) {
+      await api(`/cards/${id}/suspend`, { method: 'PUT', body: { suspended: !!e.target.closest('[data-suspend]') } });
+      loadCardList();
+      refreshNav();
     } else if (e.target.closest('[data-edit]')) {
       row.classList.add('editing');
       row.innerHTML = `<textarea rows="2" class="e-front">${esc(card.front)}</textarea><textarea rows="2" class="e-back">${esc(card.back)}</textarea>

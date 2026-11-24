@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from . import (account, ai, cloud, dataexport, surveys, anki, ankiimport, backup, lessons, leveltest, course, db, decl, dictionary, grammar, known, levels, mistakelink, packs, pagecheck, pdfs, planner, readingroom, srs, textwork, tts,
                update, usage, verbs, wordorder, wordtrain, writing)
 from .verbcourse import VERBS_COURSE
+from . import cardsort
 from .version import AUTHOR, BUILD_NAME, COPYRIGHT, OWNER, VERSION, WEBSITE
 from .i18n import localize
 
@@ -760,11 +761,11 @@ def generate_cards(chapter_id: int, body: dict):
 @app.get("/api/review/queue")
 def review_queue(chapter_id: int | None = None, book_id: int | None = None, extra_new: int = 0, ahead: bool = False):
     """Cards to review now. ahead=True returns every card in scope for practice that doesn't change the schedule."""
-    scope, args = "", []
+    scope, args = " AND " + cardsort.ACTIVE, []  # suspended cards never come up
     if chapter_id:
-        scope, args = " AND chapter_id=?", [chapter_id]
+        scope, args = scope + " AND chapter_id=?", [chapter_id]
     elif book_id:
-        scope, args = " AND book_id=?", [book_id]
+        scope, args = scope + " AND book_id=?", [book_id]
     now = db.now()
     counts = planner.card_counts()
     if ahead:
@@ -772,8 +773,8 @@ def review_queue(chapter_id: int | None = None, book_id: int | None = None, extr
     else:
         due = db.q("SELECT * FROM cards WHERE due IS NOT NULL AND due <= ?" + scope + " ORDER BY due LIMIT 300",
                    [now, *args])
-        limit = counts["new_available"] + max(0, min(extra_new, 200))
-        new = db.q("SELECT * FROM cards WHERE due IS NULL" + scope + " ORDER BY id LIMIT ?", [*args, limit])
+        extra = max(0, min(extra_new, 200))
+        new = cardsort.new_cards(scope, args, counts["new_available"] + extra, extra)  # own cards first, by default
         cards = due + new
     r = srs.retention()
     for c in cards:
@@ -782,6 +783,9 @@ def review_queue(chapter_id: int | None = None, book_id: int | None = None, extr
                     "COALESCE(SUM(due > ?), 0) AS later, MIN(CASE WHEN due > ? THEN due END) AS next_due "
                     "FROM cards WHERE 1=1" + scope, [now, now, *args])
     return {"cards": cards, "counts": counts, "scope": summary, "ahead": ahead}
+
+
+app.include_router(cardsort.router)  # sorting new cards: /api/cards/triage, /api/cards/triage-undo, suspending
 
 
 SCHEDULE_COLS = ("ease", "interval", "reps", "lapses", "due", "stability", "difficulty")  # what a grade changes
@@ -835,7 +839,7 @@ def _names():
 
 @app.get("/api/anki/export")
 def anki_export(book_id: int | None = None, chapter_id: int | None = None):
-    cards = _card_query(book_id, chapter_id)
+    cards = [c for c in _card_query(book_id, chapter_id) if not c.get("suspended")]  # skipped cards stay here
     if not cards:
         raise HTTPException(400, "No cards to export.")
     return Response(anki.build_apkg(cards, _names()), media_type="application/octet-stream",
@@ -844,7 +848,7 @@ def anki_export(book_id: int | None = None, chapter_id: int | None = None):
 
 @app.post("/api/anki/push")
 def anki_push(body: dict):
-    cards = _card_query(body.get("book_id"), body.get("chapter_id"))
+    cards = [c for c in _card_query(body.get("book_id"), body.get("chapter_id")) if not c.get("suspended")]
     if not cards:
         raise HTTPException(400, "No cards to send.")
     try:

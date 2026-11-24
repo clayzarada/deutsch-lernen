@@ -241,6 +241,7 @@ def run(token, decks=None, keep_progress=True):
         else:
             rows.append((n["type"], n["front"], n["back"], n["extra"], tags, None, 0, 2.5, 0, 0))
     created = db.now()
-    db.exmany("INSERT INTO cards(book_id, chapter_id, type, front, back, extra, tags, due, interval, ease, reps, lapses, created_at) "
-              "VALUES(NULL,NULL,?,?,?,?,?,?,?,?,?,?,?)", [(*r, created) for r in rows])
+    # priority 2: imported cards start after the learner's own and the library's (cardsort.py)
+    db.exmany("INSERT INTO cards(book_id, chapter_id, type, front, back, extra, tags, due, interval, ease, reps, lapses, created_at, priority) "
+              "VALUES(NULL,NULL,?,?,?,?,?,?,?,?,?,?,?,2)", [(*r, created) for r in rows])
     return {"added": len(rows), "skipped": skipped, "learned": sum(1 for r in rows if r[5])}
