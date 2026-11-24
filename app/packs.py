@@ -513,7 +513,9 @@ def add(pack_id):
     now = db.now()
     rows = [(None, None, c["type"], c["front"], c["back"], c["extra"], json.dumps(c["tags"], ensure_ascii=False), now)
             for c in pack_cards(pack_id) if c["front"] not in have]
-    db.exmany("INSERT INTO cards(book_id, chapter_id, type, front, back, extra, tags, created_at) VALUES(?,?,?,?,?,?,?,?)", rows)
+    # priority 1: a ready-made deck's new cards come after the learner's own (cardsort.py)
+    db.exmany("INSERT INTO cards(book_id, chapter_id, type, front, back, extra, tags, created_at, priority) "
+              "VALUES(?,?,?,?,?,?,?,?,1)", rows)
     return {"added": len(rows), "skipped": len(pack_cards(pack_id)) - len(rows)}
 
 

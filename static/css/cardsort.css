@@ -1,0 +1,13 @@
+/* Sorting new cards (static/js/cards.js, Flashcards > Sort new cards): front only, big type, one key per card. */
+#ts-box { max-width: 660px; margin: 0 auto; }
+.ts-intro { max-width: 660px; margin: 0 auto 4px; }
+.ts-card { min-height: 220px; }
+.ts-front { font-size: 44px; font-weight: 650; letter-spacing: -.02em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ts-spot { margin-top: 18px; }
+.ts-spot p { margin: 0; }
+.flash-actions.ts-actions { grid-template-columns: repeat(3, 1fr); }
+.ts-actions .grade { padding: 14px 8px; }
+.grade.ts-skip { background: var(--sunken); color: var(--text); }
+.grade.ts-skip:hover { background: var(--line-strong); }
+.st.suspended { background: var(--sunken); color: var(--muted); }
+@media (max-width: 600px) { .ts-front { font-size: 32px; } }

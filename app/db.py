@@ -100,6 +100,8 @@ DEFAULT_SETTINGS = {
     "web_search": "1",
     "new_cards_per_day": "20",
     "desired_retention": "0.9",  # flashcards: the chance of remembering a card when it comes back (0.8-0.95)
+    "new_card_order": "own_first",  # "own_first" = own cards, then library packs, then imported decks; "added" = by id
+    "imported_new_per_day": "",     # most new imported (Anki) cards a day; "" = no cap of their own
     "coach_notes": "",
     "tts_model": "gemini-3.8-flash-tts",
     "voice_a": "Kore",
@@ -189,6 +191,8 @@ def _migrate(conn):
                         "WHERE due IS NOT NULL AND (stability IS NULL OR difficulty IS NULL)").fetchall()
     conn.executemany("UPDATE cards SET stability=?, difficulty=? WHERE id=?",
                      [(*(round(v, 4) for v in srs.from_legacy(dict(r))), r["id"]) for r in rows])
+    from . import cardsort
+    cardsort.add_columns(conn)  # cards.priority (which new cards come first) and cards.suspended
     done = {r[0] for r in conn.execute("SELECT key FROM settings WHERE key LIKE 'migrated_%'")}
     if "migrated_text_size_10" not in done:
         # Typed answers were 11pt, a bit larger than most textbook text; new boxes are 10pt.

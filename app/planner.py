@@ -6,6 +6,7 @@ from .i18n import localize
 from . import ai, course, db, decl, lessons, levels, readingroom, verbs, writing
 from . import mistakereview
 from .verbcourse import VERBS_COURSE
+from . import cardsort
 
 PAGE_READ_SECONDS = 20  # time on a page before it counts as read
 
@@ -101,7 +102,8 @@ def card_stats(days=14):
     """Upcoming reviews per study day, recent retention, and how the deck breaks down."""
     shift = f"-{db.DAY_START_HOUR} hours"
     today = db.study_date()
-    by_day = {r["d"]: r["n"] for r in db.q("SELECT date(due, ?) AS d, COUNT(*) AS n FROM cards WHERE due IS NOT NULL GROUP BY d", (shift,))}
+    by_day = {r["d"]: r["n"] for r in db.q("SELECT date(due, ?) AS d, COUNT(*) AS n FROM cards WHERE due IS NOT NULL "
+                                           f"AND {cardsort.ACTIVE} GROUP BY d", (shift,))}
     overdue = sum(n for d, n in by_day.items() if d < today.isoformat())
     forecast = []
     for i in range(days):
@@ -111,7 +113,7 @@ def card_stats(days=14):
     r = db.q1("SELECT COUNT(*) AS n, COALESCE(SUM(grade > 1), 0) AS ok FROM reviews WHERE was_new=0 AND date>=?", (since,))
     deck = db.q1("SELECT COUNT(*) AS total, COALESCE(SUM(due IS NULL), 0) AS new, "
                  "COALESCE(SUM(due IS NOT NULL AND interval < 21), 0) AS learning, COALESCE(SUM(interval >= 21), 0) AS mature, "
-                 f"COALESCE(SUM(lapses >= {TRICKY_LAPSES}), 0) AS tricky FROM cards")
+                 f"COALESCE(SUM(lapses >= {TRICKY_LAPSES}), 0) AS tricky FROM cards WHERE {cardsort.ACTIVE}")
     return {"forecast": forecast, "retention": round(100 * r["ok"] / r["n"]) if r["n"] >= 5 else None,
             "retention_reviews": r["n"], "deck": deck, "tricky_lapses": TRICKY_LAPSES}
 
@@ -127,11 +129,12 @@ def pages_read_by_book():
 
 def card_counts():
     s = db.get_settings()
-    due = db.q1("SELECT COUNT(*) AS n FROM cards WHERE due IS NOT NULL AND due <= ?", (db.now(),))["n"]
-    new_total = db.q1("SELECT COUNT(*) AS n FROM cards WHERE due IS NULL")["n"]
+    active = cardsort.ACTIVE  # suspended cards count for nothing
+    due = db.q1(f"SELECT COUNT(*) AS n FROM cards WHERE due IS NOT NULL AND due <= ? AND {active}", (db.now(),))["n"]
+    new_total = db.q1(f"SELECT COUNT(*) AS n FROM cards WHERE due IS NULL AND {active}")["n"]
     new_today = db.q1("SELECT COUNT(*) AS n FROM reviews WHERE date=? AND was_new=1", (db.today(),))["n"]
-    new_avail = max(0, min(new_total, int(s["new_cards_per_day"]) - new_today))
-    total = db.q1("SELECT COUNT(*) AS n FROM cards")["n"]
+    new_avail = max(0, min(cardsort.startable(settings=s), int(s["new_cards_per_day"]) - new_today))
+    total = db.q1(f"SELECT COUNT(*) AS n FROM cards WHERE {active}")["n"]
     return {"due": due, "new_available": new_avail, "new_total": new_total, "total": total}
 
 

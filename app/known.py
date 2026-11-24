@@ -121,7 +121,8 @@ def words_of(phrase):
 
 def _from_cards():
     best = {}
-    for c in db.q("SELECT front, type, interval, reps, due FROM cards WHERE type IN ('vocab', 'verb', 'phrase')"):
+    for c in db.q("SELECT front, type, interval, reps, due FROM cards WHERE type IN ('vocab', 'verb', 'phrase') "
+                  "AND COALESCE(suspended, 0) = 0"):  # a skipped (suspended) card says nothing about its word
         st = KNOWN if (c["interval"] or 0) >= MATURE_DAYS else LEARNING if (c["reps"] or c["due"]) else SEEN
         for w in _card_words(c["front"]):
             if st > best.get(w, NEW):
