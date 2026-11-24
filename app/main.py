@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from . import (account, ai, cloud, dataexport, surveys, anki, ankiimport, backup, lessons, leveltest, course, db, decl, dictionary, grammar, known, levels, mistakelink, packs, pagecheck, pdfs, planner, readingroom, srs, textwork, tts,
                update, usage, verbs, wordorder, wordtrain, writing)
 from .verbcourse import VERBS_COURSE
+from . import mistakereview
 from .version import AUTHOR, BUILD_NAME, COPYRIGHT, OWNER, VERSION, WEBSITE
 from .i18n import localize
 
@@ -683,6 +684,12 @@ def check_set(set_id: int, body: dict):
               (answers[eid], 1 if r["correct"] else 0, r["feedback"], ts, eid))
         db.ex("INSERT INTO answers(source, topic, correct, ts, date) VALUES(?,?,?,?,?)",
               ("practice", by_id[eid]["topic"], 1 if r["correct"] else 0, ts, date))
+    source_ids = mistakereview.parse_ids(s.get("mistake_ids"))
+    if source_ids:  # a mistake drill: its answers count for the mistakes it came from, not as new ones
+        out = _set_with_exercises(set_id)
+        out["review"] = mistakereview.credit_drill(source_ids, out["exercises"], set(results))
+        out["new_mistakes"] = 0
+        return out
     db.add_mistakes("practice", [
         {**_exercise_question(by_id[eid]), "topic": by_id[eid]["topic"], "wrong": answers[eid],
          "correct": by_id[eid]["answer"].split("|")[0].strip(), "explanation": r["feedback"],
@@ -1088,7 +1095,23 @@ def list_mistakes(status: str = "open", topic: str | None = None):
     counts = {r["status"]: r["n"] for r in db.q("SELECT status, COUNT(*) AS n FROM mistakes GROUP BY status")}
     pending = db.q1("SELECT COUNT(*) AS n FROM mistakes WHERE skills IS NULL")["n"]
     return {"mistakes": mistakes, "topics": topics, "counts": counts, "unlinked": pending,
-            "learned_days": mistakelink.LEARNED_DAYS, "linked_open": len(mistakelink.keys_for())}
+            "learned_days": mistakelink.LEARNED_DAYS, "linked_open": len(mistakelink.keys_for()),
+            "due_review": mistakereview.due_count()}
+
+
+@app.get("/api/mistakes/review")
+def mistakes_review():
+    return mistakereview.queue()
+
+
+@app.post("/api/mistakes/{mistake_id}/check")
+def mistake_check(mistake_id: int, body: dict):
+    return mistakereview.check(mistake_id, str(body.get("answer") or ""))
+
+
+@app.post("/api/mistakes/{mistake_id}/grade")
+def mistake_grade(mistake_id: int, body: dict):
+    return mistakereview.grade(mistake_id, bool(body.get("right")))
 
 
 @app.post("/api/mistakes/link")
@@ -1196,8 +1219,8 @@ def mistakes_drill(body: dict):
     items = ai.drill_mistakes(rows, count)
     topics = sorted({r["topic"] for r in rows if r["topic"]})
     title = "Mistake drill: " + (", ".join(topics[:3]) + (" ..." if len(topics) > 3 else "") if topics else "mixed")
-    set_id = db.ex("INSERT INTO exercise_sets(book_id, chapter_id, title, created_at) VALUES(NULL, NULL, ?, ?)",
-                   (title, db.now()))
+    set_id = db.ex("INSERT INTO exercise_sets(book_id, chapter_id, title, created_at, mistake_ids) VALUES(NULL, NULL, ?, ?, ?)",
+                   (title, db.now(), json.dumps(ids)))
     db.exmany("INSERT INTO exercises(set_id, ord, type, topic, instructions, prompt, options, answer, explanation) "
               "VALUES(?,?,?,?,?,?,?,?,?)",
               [(set_id, i, e["type"], e["topic"], e["instructions"], e["prompt"],
@@ -1552,7 +1575,8 @@ def stats():
             "cards": planner.card_counts(), "weak_topics": planner.weak_topics(),
             "calendar": planner.calendar(), "journey": localize(course.brief()), "verbs_journey": localize(VERBS_COURSE.brief()),
             "book": planner.current_book_brief(),
-            "course": lessons.brief() if db.get_settings()["use_course"] == "1" else None}
+            "course": lessons.brief() if db.get_settings()["use_course"] == "1" else None,
+            "mistakes_due": mistakereview.due_count()}
 
 
 @app.get("/api/progress")

@@ -972,6 +972,25 @@ mark.w-err sup { font-size: 10px; font-weight: 700; color: var(--bad); margin-le
 .mk-free { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 10px; border: 1px solid #263063; border-radius: var(--r); color: #fff; background: radial-gradient(ellipse at 10% 0%, #1f2a5e, #0d1330 75%); }
 .mk-free > .icon { color: #ffd766; width: 22px; height: 22px; }
 .mk-free b { display: block; } .mk-free small { color: #c4cbec; }
+/* Mistake Book: Re-check */
+.rc-card #rc-input { margin: 12px 0 8px; font-size: 16px; }
+.rc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.rc-dots { display: inline-flex; gap: 4px; }
+.rc-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--sunken); border: 1px solid var(--line-strong); }
+.rc-dots i.on { background: var(--ok); border-color: var(--ok); }
+.rc-result { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--r); border: 1px solid var(--line); }
+.rc-result.unsure { display: block; }
+.rc-result > .icon { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; }
+.rc-result p { margin: 0 0 4px; }
+.rc-result.ok { border-color: var(--ok); } .rc-result.ok > .icon { color: var(--ok); }
+.rc-result.bad { border-color: var(--bad); } .rc-result.bad > .icon { color: var(--bad); }
+.rc-diff .del { color: var(--bad); text-decoration: line-through; }
+.rc-diff .ins { color: var(--ok); font-weight: 600; }
+.rc-grade { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.rc-grade kbd { margin-right: 6px; }
+.rc-keys { margin: 8px 0 0; }
+.rc-done { text-align: center; } .rc-done > .icon { width: 28px; height: 28px; color: var(--ok); }
+.rc-week { text-align: center; }
 .dc-keys { display: flex; align-items: center; gap: 10px; padding: 9px 14px; margin-bottom: 10px; border-radius: var(--r-sm); background: var(--gold-soft); font-size: 13.5px; }
 .dc-keys .icon { color: var(--gold); }
 

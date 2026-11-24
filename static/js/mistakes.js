@@ -1,4 +1,5 @@
-// Mistake Book: every wrong answer collected in one place, grouped by topic, with drills and flashcards.
+// Mistake Book: every wrong answer collected in one place, grouped by topic, with drills and flashcards,
+// and a Re-check tab that asks each mistake's original question again on a short ladder until it's learned.
 import { $, $$, S, api, esc, icon, busy, toast, emptyState, registerView, show, confirmDialog, refreshNav, isActive } from './core.js';
 import { aiTag } from './aitag.js';
 
@@ -14,7 +15,10 @@ setInterval(() => {
 
 async function loadMistakes() {
   if (S.mistakeTopic !== undefined) { M.topic = S.mistakeTopic; S.mistakeTopic = undefined; M.status = 'open'; }
+  if (S.mistakeTab) { M.status = S.mistakeTab; M.topic = null; S.mistakeTab = undefined; }
   $$('#mk-status button').forEach(b => b.classList.toggle('active', b.dataset.status === M.status));
+  $('#mk-topics-panel').hidden = M.status === 'review';
+  if (M.status === 'review') return loadReview();
   const params = new URLSearchParams({ status: M.status });
   if (M.topic !== null) params.set('topic', M.topic);
   // Which Grammar handbook topic explains each mistake (simple rules on its topic, skills and explanation).
@@ -27,7 +31,13 @@ async function loadMistakes() {
       .catch(() => { M.linking = false; });
   }
   M.selected = new Set([...M.selected].filter(id => M.data.mistakes.some(m => m.id === id)));
+  setDue(M.data.due_review);
   render();
+}
+
+// The Re-check tab's label carries how many are due today.
+function setDue(n) {
+  $('#mk-status [data-status="review"]').textContent = n ? `Re-check (${n} due)` : 'Re-check';
 }
 
 function render() {
@@ -68,8 +78,10 @@ function render() {
       <div class="mk-tags">${m.topic ? `<span class="chip">${esc(m.topic)}</span>` : ''}
         ${m.times > 1 ? `<span class="st due">${m.times}× made</span>` : ''}
         ${m.card_id ? `<span class="st later">${icon('cards')}card</span>` : ''}
+        ${m.review_step && !learned ? `<span class="st later" title="Right on ${m.review_step} of 3 separate days in Re-check">${m.review_step}/3 re-checks</span>` : ''}
         ${m.skills?.length && !learned ? `<span class="st new" title="Right on ${m.drill_days} of ${M.data.learned_days} days in the free drill">${icon('rocket')}${m.drill_days}/${M.data.learned_days} days</span>` : ''}
-        ${m.learned_by === 'drill' && learned ? `<span class="st later">${icon('rocket')}learned in drills</span>` : ''}</div>
+        ${m.learned_by === 'drill' && learned ? `<span class="st later">${icon('rocket')}learned in drills</span>` : ''}
+        ${m.learned_by === 'review' && learned ? `<span class="st later">${icon('check')}learned in re-checks</span>` : ''}</div>
     </label>`).join('')
     : emptyState('mistake', learned ? 'Nothing marked as learned yet' : 'No mistakes to learn',
       learned ? '' : 'Mistakes from practice sets and checked textbook pages show up here automatically.');
@@ -113,6 +125,7 @@ function freeDrill(ids) {
 }
 
 $('#mk-list').addEventListener('click', e => {
+  if (M.status === 'review') return reviewClick(e);
   const ex = e.target.closest('[data-explain]');
   if (ex) { e.preventDefault(); S.grammarTopic = ex.dataset.explain; return show('grammar'); }
   if (e.target.closest('[data-free-all]')) { e.preventDefault(); freeDrill(M.data.mistakes.filter(m => m.skills?.length).map(m => m.id)); }
@@ -158,4 +171,139 @@ $('#mk-bar').addEventListener('click', async e => {
   if (act === 'learned') toast(`Nice! ${ids.length} mistake${ids.length === 1 ? '' : 's'} marked as learned`);
   M.selected = new Set();
   loadMistakes();
+});
+
+// ---------- Re-check: one due mistake at a time, typed from memory ----------
+// Short answers are marked at once. A sentence that differs from the stored one shows the model answer with the
+// differences marked, and you say whether yours was right too (1) or wrong (2). Enter checks, Enter goes on.
+const R = { items: [], i: 0, phase: 'answer', res: null, done: 0, right: 0, learned: 0, learnedWeek: 0, steps: 3, busy: false };
+
+async function loadReview() {
+  const r = await api('/mistakes/review');
+  Object.assign(R, { items: r.items, i: 0, phase: 'answer', res: null, done: 0, right: 0, learned: 0,
+    learnedWeek: r.learned_week, steps: r.steps, busy: false });
+  setDue(r.due);
+  $('#mk-bar').innerHTML = '';
+  renderReview();
+}
+
+const weekLine = () => `<span class="muted small">${R.learnedWeek} learned this week</span>`;
+const dots = step => `<span class="rc-dots" title="Right on ${step} of ${R.steps} separate days">${
+  Array.from({ length: R.steps }, (_, k) => `<i class="${k < step ? 'on' : ''}"></i>`).join('')}</span>`;
+
+function promptHtml(m) {
+  if (m.question) return questionHtml(m);
+  return `<div class="mk-question"><span class="mk-instr">Correct this:</span><span class="mk-sentence" data-no-i18n lang="de">${esc(m.wrong)}</span></div>`;
+}
+
+function renderReview() {
+  const m = R.items[R.i];
+  if (!m) {
+    $('#mk-list').innerHTML = R.done
+      ? `<div class="panel rc-done">${icon('check')}<h2>All re-checks done for today</h2>
+          <p class="muted">${R.right} of ${R.done} right · ${R.learned} learned</p>${weekLine()}</div>`
+      : emptyState('check', 'Nothing to re-check today', 'Each mistake comes back here a day after you make it, then again a few days later.')
+        + `<p class="rc-week">${weekLine()}</p>`;
+    return;
+  }
+  $('#mk-list').innerHTML = `<div class="panel rc-card">
+    <div class="rc-head">${m.topic ? `<span class="chip">${esc(m.topic)}</span>` : ''}${dots(m.review_step)}
+      <span class="grow"></span><span class="muted small">${R.i + 1} / ${R.items.length}</span>${weekLine()}</div>
+    ${promptHtml(m)}
+    <input id="rc-input" type="text" autocomplete="off" spellcheck="false" lang="de"
+      placeholder="${m.mode === 'short' ? 'Your answer' : 'Type the whole sentence'}">
+    <div id="rc-result"></div>
+    <p class="muted small rc-keys" id="rc-keys">Press Enter to check</p></div>`;
+  $('#rc-input').focus();
+}
+
+function diffHtml(diff) {
+  return `<span class="rc-diff" data-no-i18n lang="de">${diff.map(d => `<span class="${d.op}">${esc(d.w)}</span>`).join(' ')}</span>`;
+}
+
+function outcomeText(r) {
+  if (r.outcome === 'learned') return 'Learned! It moves to your learned list.';
+  if (r.outcome === 'same_day') return 'Already counted today. A right answer counts once a day.';
+  if (r.outcome === 'reset') return 'It comes back tomorrow.';
+  return r.next_in === 1 ? 'Next re-check tomorrow.' : `Next re-check in ${r.next_in} days.`;
+}
+
+function renderResult() {
+  const r = R.res, m = R.items[R.i];
+  const model = r.model ? `<p class="rc-model"><span class="muted small">Model answer:</span> <b data-no-i18n lang="de">${esc(r.model)}</b></p>` : '';
+  const diff = m.mode === 'sentence' && r.diff?.some(d => d.op !== 'eq') ? `<p class="rc-model"><span class="muted small">Differences:</span> ${diffHtml(r.diff)}</p>` : '';
+  let html, keys = 'Press Enter for the next one';
+  if (R.phase === 'grade') {
+    html = `<div class="rc-result unsure">${model}${diff}
+      <div class="rc-grade"><button type="button" data-grade="1"><kbd>1</kbd><span>Mine was right too</span></button>
+        <button type="button" class="ghost" data-grade="0"><kbd>2</kbd><span>I got it wrong</span></button></div></div>`;
+    keys = 'Press 1 or 2';
+  } else if (r.result === 'right') {
+    html = `<div class="rc-result ok">${icon('check')}<div><b>Richtig!</b> <span>${outcomeText(r)}</span></div></div>`;
+  } else {
+    html = `<div class="rc-result bad">${icon('x')}<div><p><b>Not quite.</b> <span>${outcomeText(r)}</span></p>${model}${diff}
+      ${m.wrong ? `<p class="muted small"><span>You first wrote:</span> <span data-no-i18n lang="de">${esc(m.wrong)}</span></p>` : ''}</div></div>`;
+  }
+  $('#rc-result').innerHTML = html;
+  $('#rc-keys').textContent = keys;
+  $('.rc-head .rc-dots').outerHTML = dots(r.step ?? m.review_step);
+  // Focus returns to the (now read-only) box after a blur, so the umlaut bar closes instead of covering the result.
+  const inp = $('#rc-input');
+  inp.blur();
+  setTimeout(() => inp.focus(), 0);
+}
+
+function settle(r) {
+  R.res = { ...R.res, ...r };
+  R.phase = 'result';
+  R.done++;
+  if (r.result === 'right') R.right++;
+  if (r.outcome === 'learned') R.learned++;
+  R.learnedWeek = r.learned_week;
+  setDue(r.due);
+}
+
+async function reviewApi(path, body) {
+  if (R.busy) return null;
+  R.busy = true;
+  try { return await api(path, { method: 'POST', body }); }
+  catch (err) { toast(err.message, 'error'); return null; }
+  finally { R.busy = false; }
+}
+
+async function submitReview() {
+  const inp = $('#rc-input'), m = R.items[R.i];
+  const answer = inp.value.trim();
+  if (!answer) return;
+  const r = await reviewApi(`/mistakes/${m.id}/check`, { answer });
+  if (!r) return;
+  inp.readOnly = true;
+  if (r.result === 'unsure') { R.res = r; R.phase = 'grade'; } else settle(r);
+  renderResult();
+}
+
+async function gradeReview(right) {
+  const r = await reviewApi(`/mistakes/${R.items[R.i].id}/grade`, { right });
+  if (!r) return;
+  settle(r);
+  renderResult();
+}
+
+function nextReview() {
+  Object.assign(R, { i: R.i + 1, phase: 'answer', res: null });
+  renderReview();
+}
+
+function reviewClick(e) {
+  const g = e.target.closest('[data-grade]');
+  if (g && R.phase === 'grade') gradeReview(g.dataset.grade === '1');
+}
+
+$('#mk-list').addEventListener('keydown', e => {
+  if (e.target.id !== 'rc-input') return;
+  if (R.phase === 'grade' && (e.key === '1' || e.key === '2')) { e.preventDefault(); gradeReview(e.key === '1'); return; }
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (R.phase === 'answer') submitReview();
+  else if (R.phase === 'result') nextReview();
 });

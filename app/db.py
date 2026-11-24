@@ -173,6 +173,11 @@ def _migrate(conn):
                       ("skills", "TEXT"), ("learned_at", "TEXT"), ("learned_by", "TEXT")):
         if col not in cols:  # columns added after the Mistake Book first shipped
             conn.execute(f"ALTER TABLE mistakes ADD COLUMN {col} {kind}")
+    for col, kind in (("review_due", "TEXT"), ("review_step", "INTEGER DEFAULT 0"), ("reviewed_on", "TEXT")):
+        if col not in cols:  # re-checks (mistakereview.py)
+            conn.execute(f"ALTER TABLE mistakes ADD COLUMN {col} {kind}")
+    if "mistake_ids" not in {r[1] for r in conn.execute("PRAGMA table_info(exercise_sets)")}:
+        conn.execute("ALTER TABLE exercise_sets ADD COLUMN mistake_ids TEXT")  # the mistakes a mistake drill came from
     card_cols = {r[1] for r in conn.execute("PRAGMA table_info(cards)")}
     for col in ("stability", "difficulty"):  # FSRS scheduling (srs.py)
         if col not in card_cols:
@@ -206,6 +211,11 @@ def _migrate(conn):
     if "migrated_ai_card_tags" not in done:
         _tag_ai_cards(conn)
         conn.execute("INSERT INTO settings(key, value) VALUES('migrated_ai_card_tags', '1')")
+    if "migrated_mistake_review" not in done:
+        # Re-checks arrived with every mistake still open: spread the first ones over ten days, not all on day one.
+        conn.execute("UPDATE mistakes SET review_due = date(?, '+' || (id % 10) || ' days') "
+                     "WHERE status='open' AND review_due IS NULL", (today(),))
+        conn.execute("INSERT INTO settings(key, value) VALUES('migrated_mistake_review', '1')")
 
 
 # Tags that say where a card came from without AI (dictionary, packs, Anki, the Mistake Book, the course, the
@@ -275,7 +285,10 @@ def add_mistakes(source, items):
         same = q1("SELECT id FROM mistakes WHERE status='open' AND lower(wrong)=lower(?) AND lower(correct)=lower(?) "
                   "AND COALESCE(question, '') = ?", (wrong, correct, question))
         if same:
-            ex("UPDATE mistakes SET times = times + 1, last_seen=? WHERE id=?", (ts, same["id"]))
+            # Made again: its re-checks start over, tomorrow.
+            tomorrow = (study_date() + dt.timedelta(days=1)).isoformat()
+            ex("UPDATE mistakes SET times = times + 1, last_seen=?, review_step=0, review_due=? WHERE id=?",
+               (ts, tomorrow, same["id"]))
         else:
             ex("INSERT INTO mistakes(source, topic, wrong, correct, explanation, context, created_at, last_seen, "
                "question, full_correct, book_id, page) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",

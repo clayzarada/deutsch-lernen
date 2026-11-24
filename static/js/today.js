@@ -200,7 +200,8 @@ function renderHero() {
       ? card('lesson', 'book', `${st.course.next.level} · Lesson ${st.course.next.ln}: ${st.course.next.title}`, `Course · ${st.course.done} of ${st.course.total} lessons done`)
       : card('decl', 'rocket', j.finished ? 'Declensions' : j.title, j.finished ? 'Course finished · free practice' : `Declensions · step ${Math.min(j.steps_done + 1, j.steps_total)} of ${j.steps_total}`))
     + (bk ? card('book', 'reader', bk.title, `Read on from page ${bk.page}`) : card('library', 'library', 'Add a textbook', 'Any PDF, read and practice inside the app'))
-    + (S.homeRead ? readCard(S.homeRead) : '');
+    + (S.homeRead ? readCard(S.homeRead) : '')
+    + (st.mistakes_due ? card('recheck', 'mistake', `${st.mistakes_due} mistake${st.mistakes_due === 1 ? '' : 's'} to re-check`, `Mistake Book · about ${Math.max(1, Math.round(st.mistakes_due / 3))} min`) : '');
 }
 
 // The title is German, so it is never translated.
@@ -231,6 +232,7 @@ $('#home-next').addEventListener('click', e => {
   if (n === 'book') return openReader(S.homeStats.book.id, S.homeStats.book.page);
   if (n === 'lesson') { S.courseLesson = S.homeStats.course.next.id; return show('course'); }
   if (n === 'read') { S.readingOpen = S.homeRead.key; return show('reading'); }
+  if (n === 'recheck') { S.mistakeTab = 'review'; return show('mistakes'); }
   if (n === 'cards') S.cardTab = 'review';
   if (n === 'decl') S.declTab = 'journey';
   show(n);
@@ -292,7 +294,7 @@ function openBlock(b) {
   if (b.kind === 'reader') openReader(b.book_id, b.start_page || null);
   else if (b.kind === 'practice') { S.practiceChapter = b.chapter_id; show('practice'); }
   else if (b.kind === 'flashcards') { S.cardTab = 'review'; show('cards'); }
-  else if (b.kind === 'mistakes') show('mistakes');
+  else if (b.kind === 'mistakes') { if (b.sub === 'review') S.mistakeTab = 'review'; show('mistakes'); }
   else if (b.kind === 'declensions') show('decl');
   else if (b.kind === 'verbs') show('verbs');
   else if (b.kind === 'writing') { S.writingTask = { id: 'plan-' + S.plan.id, title: b.title, kind: 'From your plan', task: b.instructions, level: S.settings.level }; show('writing'); }

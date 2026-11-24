@@ -4,6 +4,7 @@ import json
 
 from .i18n import localize
 from . import ai, course, db, decl, lessons, levels, readingroom, verbs, writing
+from . import mistakereview
 from .verbcourse import VERBS_COURSE
 
 PAGE_READ_SECONDS = 20  # time on a page before it counts as read
@@ -338,8 +339,17 @@ def quick_plan(minutes):
                 "why": "Reviews done on the day they're due take the least time."}):
             why.append(f"{cards} flashcards waiting")
 
+    due = mistakereview.due_count()
     mk = db.q("SELECT topic FROM mistakes WHERE status='open' GROUP BY topic ORDER BY SUM(times) DESC LIMIT 1")
-    if mk and minutes >= 20:
+    if due:  # about 20 seconds a re-check
+        m = max(3, min(15, -(-due // 3)))
+        if add({"kind": "mistakes", "sub": "review", "title": f"Mistake Book: re-check {due}", "minutes": m,
+                "target_questions": min(due, m * 3),
+                "instructions": f"Answer the original questions of {due} past mistakes again. Each one is learned "
+                                "once you get it right on 3 separate days.",
+                "why": "Coming back to a mistake a few days later is what makes the fix stick."}):
+            why.append(f"{due} mistakes to re-check")
+    elif mk and minutes >= 20:
         m = 5 if minutes < 60 else 10
         if add({"kind": "mistakes", "title": f"Mistake Book: {mk[0]['topic']}", "minutes": m, "target_questions": m * 2,
                 "instructions": f"Open the Mistake Book and drill **{mk[0]['topic']}**, the topic you've missed most.",

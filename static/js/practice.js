@@ -155,6 +155,8 @@ function renderSet(s, drafts = {}) {
       renderSet(checked, all);
       loadSets();
       if (checked.new_mistakes) toast(`${checked.new_mistakes} mistake${checked.new_mistakes === 1 ? '' : 's'} saved to your Mistake Book`);
+      // A mistake drill counts for the mistakes it came from instead of adding new ones.
+      if (checked.review?.credited) toast(`${checked.review.credited} mistake${checked.review.credited === 1 ? '' : 's'} moved up in Re-check`);
     } catch (err) { exEl?.classList.remove('checking'); toast(err.message, 'error'); }
   };
   $$('[data-check]', pset).forEach(b => b.addEventListener('click', () => busy(b, 'Checking...', async () => {
