@@ -1,9 +1,10 @@
 """Study statistics, the context the coach sees, and daily plans with live progress tracking."""
 import datetime as dt
 import json
+import os
 
 from .i18n import localize
-from . import ai, course, db, decl, lessons, levels, readingroom, verbs, writing
+from . import account, ai, course, db, decl, lessons, levels, readingroom, verbs, writing
 from .verbcourse import VERBS_COURSE
 
 PAGE_READ_SECONDS = 20  # time on a page before it counts as read
@@ -202,7 +203,59 @@ def build_context():
             "m.listens FROM media m LEFT JOIN chapters c ON c.id = m.chapter_id ORDER BY m.id DESC LIMIT 40"),
         "reading_room_finished": readingroom.coach_summary(),
         "recent_plans": recent_plans,
+        "skipped_blocks_by_kind": kind_skips(),
     }
+
+
+def kind_skips(days=7):
+    """Per block kind, over the last plan of each of the last `days` plan days before today: how often it was planned,
+    skipped (or dropped from the leftovers) and left undone. A block carried over to the next day isn't held against it."""
+    rows = db.q("SELECT data FROM plans WHERE id IN (SELECT MAX(id) FROM plans WHERE date<? GROUP BY date) "
+                "ORDER BY date DESC LIMIT ?", (db.today(), days))
+    out = {}
+    for r in rows:
+        for bl in json.loads(r["data"]).get("blocks", []):
+            c = out.setdefault(bl.get("kind", "other"), {"planned": 0, "skipped": 0, "undone": 0})
+            c["planned"] += 1
+            status = bl.get("status", "todo")
+            if status == "skipped" or bl.get("carry") == "dropped":
+                c["skipped"] += 1
+            elif status != "done" and bl.get("carry") != "added":
+                c["undone"] += 1
+    return out
+
+
+def _not_done(counts, kind):
+    c = counts.get(kind) or {}
+    return c.get("skipped", 0) + c.get("undone", 0)
+
+
+# Practice sets made from the Mistake Book (main.mistakes_drill): no chapter, and this title.
+_DRILL_SETS = "SELECT id FROM exercise_sets WHERE chapter_id IS NULL AND title LIKE 'Mistake drill%'"
+
+# What counts toward a block of each kind, so a block only moves (and only ticks itself off) with its own kind of
+# work. answers: which rows of the answers table; course: whose finished steps count; pages: textbook pages read;
+# cards: flashcard reviews; writings: texts handed in at the Writing desk. Kinds not listed (video, listening,
+# speaking, other) count minutes only and are ticked off by hand.
+WORK = {
+    "declensions": {"answers": "source='declension'", "course": course.DECL},
+    "verbs": {"answers": "source='verbs'", "course": VERBS_COURSE},
+    "reader": {"answers": "source='page'", "pages": True},
+    "practice": {"answers": f"source IN ('practice','gapfill') AND (set_id IS NULL OR set_id NOT IN ({_DRILL_SETS}))"},
+    "mistakes": {"answers": f"(source='mistakes' OR (source='practice' AND set_id IN ({_DRILL_SETS})))"},
+    "course": {"answers": "source='lesson'"},
+    "flashcards": {"cards": True},
+    "writing": {"writings": True},
+}
+
+
+def _stage_brief(kit, stage_id):
+    """Where the learner is on one course stage: "step 2 of 6 on Planet Ein"."""
+    s = kit.STAGE[stage_id]
+    steps = kit.steps_of(s)
+    done = {r["step"] for r in db.q("SELECT step FROM decl_progress WHERE stage=?", (stage_id,))}
+    return {"id": stage_id, "planet": s["planet"], "title": s["title"], "done": sum(1 for x in steps if x in done),
+            "total": len(steps)}
 
 
 def _block_progress(bl):
@@ -210,22 +263,38 @@ def _block_progress(bl):
         return None
     since = bl["started_at"]
     until = bl.get("done_at") or db.now()
-    ans = db.q1("SELECT COUNT(*) AS n, COALESCE(SUM(correct),0) AS c FROM answers WHERE ts>=? AND ts<=?",
-                (since, until))
-    return {
-        "minutes": round((dt.datetime.fromisoformat(until) - dt.datetime.fromisoformat(since)).total_seconds() / 60),
-        "pages": _pages_read("ts>=? AND ts<=?", (since, until)),
-        "questions": ans["n"],
-        "correct": ans["c"],
-        "cards": db.q1("SELECT COUNT(*) AS n FROM reviews WHERE ts>=? AND ts<=?", (since, until))["n"],
-    }
+    work = WORK.get(bl.get("kind"), {})
+    out = {"minutes": round((dt.datetime.fromisoformat(until) - dt.datetime.fromisoformat(since)).total_seconds() / 60)}
+    if work.get("answers"):
+        ans = db.q1(f"SELECT COUNT(*) AS n, COALESCE(SUM(correct),0) AS c FROM answers WHERE ts>=? AND ts<=? "
+                    f"AND {work['answers']}", (since, until))
+        out.update(questions=ans["n"], correct=ans["c"])
+    if work.get("pages"):
+        out["pages"] = _pages_read("ts>=? AND ts<=?", (since, until))
+    if work.get("cards"):
+        out["cards"] = db.q1("SELECT COUNT(*) AS n FROM reviews WHERE ts>=? AND ts<=?", (since, until))["n"]
+    if work.get("course"):
+        kit = work["course"]
+        stage = bl.get("stage") if bl.get("stage") in kit.STAGE else None
+        stages = [stage] if stage else kit.ORDER
+        out["steps"] = db.q1(f"SELECT COUNT(*) AS n FROM decl_progress WHERE done_at>=? AND done_at<=? "
+                             f"AND stage IN ({','.join('?' * len(stages))})", (since, until, *stages))["n"]
+        if stage:
+            out["stage"] = _stage_brief(kit, stage)
+    if work.get("writings"):
+        w = db.q1("SELECT COUNT(*) AS n, COALESCE(SUM(words),0) AS words FROM writings WHERE created_at>=? AND created_at<=?",
+                  (since, until))
+        out.update(writings=w["n"], words=w["words"])
+    return out
 
 
-TARGETS = (("target_pages", "pages"), ("target_questions", "questions"), ("target_cards", "cards"))
+TARGETS = (("target_pages", "pages"), ("target_questions", "questions"), ("target_cards", "cards"),
+           ("target_steps", "steps"), ("target_writings", "writings"))
 
 
 def _targets_met(bl, prog):
-    """True when a started block has real targets (pages, questions or cards, not just minutes) and all are met."""
+    """True when a started block has real targets (pages, questions, cards, course steps or texts, not just minutes)
+    and all are met by its own kind of work."""
     goals = [(bl.get(t) or 0, prog.get(p, 0)) for t, p in TARGETS if bl.get(t)]
     return bool(goals) and all(have >= want for want, have in goals)
 
@@ -254,6 +323,7 @@ def today_plan():
 def generate(minutes, note):
     result = ai.make_plan(build_context(), minutes, note)
     for bl in result["blocks"]:
+        _measurable(bl)
         bl.update(status="todo", started_at=None, done_at=None)
     if result.get("learner_profile", "").strip():
         db.set_setting("coach_notes", result["learner_profile"].strip())
@@ -261,6 +331,19 @@ def generate(minutes, note):
     db.ex("INSERT INTO plans(date, data, created_at) VALUES(?,?,?)",
           (db.today(), json.dumps(data, ensure_ascii=False), db.now()))
     return today_plan()
+
+
+def _measurable(bl):
+    """Tidy a coach's block: a course stage must be one of that course's, and writing is measured in texts handed in."""
+    kit = WORK.get(bl.get("kind"), {}).get("course")
+    if not kit or bl.get("stage") not in kit.STAGE:
+        bl.pop("stage", None)
+    if not bl.get("target_steps"):
+        bl.pop("target_steps", None)
+    if bl.get("kind") == "writing":
+        bl["target_writings"] = bl.get("target_writings") or 1
+    else:
+        bl.pop("target_writings", None)
 
 
 def update_block(plan_id, idx, action):
@@ -278,6 +361,60 @@ def update_block(plan_id, idx, action):
         bl.update(status="todo", started_at=None, done_at=None)
     db.ex("UPDATE plans SET data=? WHERE id=?", (json.dumps(data, ensure_ascii=False), plan_id))
     return _with_progress(db.q1("SELECT * FROM plans WHERE id=?", (plan_id,)))
+
+
+# ---------- leftovers: what the last plan didn't get to, offered the next study day ----------
+LEFTOVER_DAYS = 3  # a plan older than this is history, not a leftover
+
+
+def _last_plan():
+    """The latest plan from an earlier study day (within LEFTOVER_DAYS), or None."""
+    since = (db.study_date() - dt.timedelta(days=LEFTOVER_DAYS)).isoformat()
+    return db.q1("SELECT * FROM plans WHERE date<? AND date>=? ORDER BY date DESC, id DESC LIMIT 1", (db.today(), since))
+
+
+def leftovers():
+    """Blocks the last plan left at "todo" or "active" that haven't been added to today or dropped yet."""
+    p = _last_plan()
+    if not p:
+        return {"plan_id": None, "date": None, "yesterday": False, "blocks": []}
+    blocks = [{"idx": i, **{k: bl.get(k) for k in ("kind", "title", "minutes", "status")}}
+              for i, bl in enumerate(json.loads(p["data"]).get("blocks", []))
+              if bl.get("status", "todo") in ("todo", "active") and not bl.get("carry")]
+    yesterday = (db.study_date() - dt.timedelta(days=1)).isoformat()
+    return {"plan_id": p["id"], "date": p["date"], "yesterday": p["date"] == yesterday, "blocks": blocks}
+
+
+def carry(plan_id, idx, action):
+    """action "add": copy a leftover block into today's plan (as not started); "drop": let it go. Either way the old
+    block remembers it, so the leftover card doesn't offer it again."""
+    p = db.q1("SELECT * FROM plans WHERE id=?", (plan_id,))
+    if not p or p["date"] >= db.today():
+        raise db.UserError("That plan isn't from an earlier day.")
+    data = json.loads(p["data"])
+    if not 0 <= idx < len(data.get("blocks", [])):
+        raise db.UserError("That block doesn't exist.")
+    bl = data["blocks"][idx]
+    if action not in ("add", "drop"):
+        raise db.UserError("Unknown action.")
+    if not bl.get("carry"):
+        if action == "add":
+            copy = {k: v for k, v in bl.items() if k not in ("progress", "auto_done", "carry")}
+            _measurable(copy)
+            copy.update(status="todo", started_at=None, done_at=None, carried_from=p["date"])
+            today = db.q1("SELECT * FROM plans WHERE date=? ORDER BY id DESC LIMIT 1", (db.today(),))
+            if today:
+                td = json.loads(today["data"])
+                td["blocks"].append(copy)
+                db.ex("UPDATE plans SET data=? WHERE id=?", (json.dumps(td, ensure_ascii=False), today["id"]))
+            else:
+                td = {"summary": "Left over from your last plan.", "blocks": [copy], "minutes": copy.get("minutes") or 0,
+                      "quick": True}
+                db.ex("INSERT INTO plans(date, data, created_at) VALUES(?,?,?)",
+                      (db.today(), json.dumps(td, ensure_ascii=False), db.now()))
+        bl["carry"] = "added" if action == "add" else "dropped"
+        db.ex("UPDATE plans SET data=? WHERE id=?", (json.dumps(data, ensure_ascii=False), plan_id))
+    return {"leftovers": leftovers(), "plan": today_plan()}
 
 
 # ---------- the free plan: same blocks as the coach's, built by rules instead of AI ----------
@@ -301,11 +438,38 @@ def current_book_brief():
     return {"id": book["id"], "title": book["title"], "page": page, "chapter": ch["title"] if ch else ""} if book else None
 
 
+SHRINK_AFTER = 3  # a block kind skipped or left undone this often in the last 7 plans gets smaller
+
+
+def _ai_available():
+    return bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()) or account.plus_active()
+
+
+SHORT_KINDS = ("Text message", "Short formal message")
+
+
+def _writing_block(day, short=False, skipped=0):
+    """A Writing desk task at the learner's level (marked by Claude). After repeated skips: a short message instead."""
+    level = db.get_settings()["level"][:2].upper()
+    pool = [t for t in writing.tasks() if t["level"] == level] or [t for t in writing.tasks() if t["level"] == "A2"]
+    if short:
+        pool = [t for t in pool if t["kind"] in SHORT_KINDS] or [t for t in writing.tasks() if t["kind"] in SHORT_KINDS]
+    t = pool[day % len(pool)]
+    words = min(t["words"], 40) if short else t["words"]
+    points = "\n".join(f"- {p}" for p in t["points"])
+    return {"kind": "writing", "title": f"Writing: {t['title']}", "minutes": 8 if short else min(t["minutes"], 20),
+            "target_writings": 1, "writing_task_id": t["id"],
+            "instructions": f"{t['task']}\n\n{points}\n\nSchreiben Sie etwa {words} Wörter.",
+            "why": (f"Writing was skipped {skipped} times lately, so today it's just a short message."
+                    if short else "Writing turns the grammar you know into sentences you can use.")}
+
+
 def quick_plan(minutes):
     """A plan without AI, in the same blocks (with live progress) as the coach's plan. About a third of the time goes
     to the textbook where you left off; the rest, in this order while it fits: flashcards that are due, the most
-    repeated open mistake, a grammar course step (both courses from an hour up), a short noun or number drill, and
-    gap-fills from the current chapter."""
+    repeated open mistake, a grammar course step (both courses from an hour up), a Writing desk task every few days
+    when AI marking is available (a short message once writing keeps being skipped), a short noun or number drill,
+    and gap-fills from the current chapter."""
     minutes = max(10, min(int(minutes), 300))
     day = db.study_date().toordinal()
     book, ch, page = _current_book()
@@ -353,12 +517,23 @@ def quick_plan(minutes):
                             "instructions": f"The {page_name.lower()} course is finished. Drill your weakest skills in Free practice."})
         else:
             step = f" Next step: **{b['next_step']}**." if b["next_step"] else ""
-            grammar.append({"kind": kind, "title": f"{page_name}: {b['title']}",
+            grammar.append({"kind": kind, "title": f"{page_name}: {b['title']}", "stage": b["stage"],
+                            "steps_left": b["steps_total"] - b["steps_done"],
                             "instructions": f"Continue the course at **{b['title']}** ({b['steps_done']} of {b['steps_total']} steps done).{step}"})
     for g in (grammar if minutes >= 60 else [grammar[day % 2]]):
         m = 10 if minutes < 90 else 15
-        add({**g, "minutes": m, "target_questions": m * 3,
+        g = dict(g)
+        left = g.pop("steps_left", 0)
+        # a course block is measured in steps finished on its stage (a few minutes each); free practice in questions
+        target = {"target_steps": max(1, min(left, m // 7))} if g.get("stage") else {"target_questions": m * 3}
+        add({**g, **target, "minutes": m,
              "why": "Endings and verb forms only become automatic with a little practice every day."})
+
+    if minutes >= 40 and _ai_available() and not db.q1(
+            "SELECT 1 AS x FROM writings WHERE date>=?", ((db.study_date() - dt.timedelta(days=2)).isoformat(),)):
+        skipped = _not_done(kind_skips(), "writing")
+        if add(_writing_block(day, short=skipped >= SHRINK_AFTER, skipped=skipped)):
+            why.append("a text for the Writing desk")
 
     if minutes >= 25:
         sub, title, text = (("nouns", "Nouns: der, die, das and plurals", "Genders and plurals, most common nouns first.")

@@ -30,6 +30,7 @@ async function loadToday() {
   S.homeStats = st;
   // A good next read from the reading room, if there is one. Not awaited: Home draws without it.
   api('/readingroom').then(d => { S.homeRead = nextRead(d.texts); renderHero(); }).catch(() => {});
+  api('/plan/leftovers').then(renderLeftovers).catch(() => {});
   renderSetup(plan);
   renderTiles(st);
   renderWeek(st.week);
@@ -139,13 +140,23 @@ function linkFor(b) {
 function blockHtml(b, i) {
   const k = KIND[b.kind] || KIND.other;
   const p = b.progress || {};
+  // Only the work a block's kind counts gets a meter (the server leaves out what it doesn't count).
+  const has = key => key in p;
   const meters = [
-    b.target_pages && meter('pages', p.pages || 0, b.target_pages),
-    b.target_questions && meter('questions', p.questions || 0, b.target_questions),
-    b.target_cards && meter('cards', p.cards || 0, b.target_cards),
+    b.target_pages && has('pages') && meter('pages', p.pages, b.target_pages),
+    b.target_questions && has('questions') && meter('questions', p.questions, b.target_questions),
+    b.target_cards && has('cards') && meter('cards', p.cards, b.target_cards),
+    b.target_steps && has('steps') && meter('steps', p.steps, b.target_steps),
+    b.target_writings && has('writings') && meter('submitted', p.writings, b.target_writings),
     b.minutes && meter('min', p.minutes || 0, b.minutes),
   ].filter(Boolean);
-  const targets = [b.target_pages && `${b.target_pages} pages`, b.target_questions && `${b.target_questions} questions`, b.target_cards && `${b.target_cards} cards`].filter(Boolean);
+  const notes = [
+    p.stage && (p.stage.done >= p.stage.total ? `${p.stage.planet}: all ${p.stage.total} steps done`
+      : `Step ${p.stage.done + 1} of ${p.stage.total} on ${p.stage.planet}`),
+    p.writings && `${p.writings} ${p.writings === 1 ? 'text' : 'texts'} submitted · ${p.words} words`,
+  ].filter(Boolean);
+  const targets = [b.target_pages && `${b.target_pages} pages`, b.target_questions && `${b.target_questions} questions`, b.target_cards && `${b.target_cards} cards`,
+    b.target_steps && `${b.target_steps} ${b.target_steps === 1 ? 'step' : 'steps'}`, b.target_writings && `${b.target_writings} ${b.target_writings === 1 ? 'text' : 'texts'}`].filter(Boolean);
   let actions;
   if (b.status === 'done' || b.status === 'skipped') actions = `<button data-act="reset" class="ghost small">${icon('undo')}Undo</button>`;
   else if (b.status === 'active') actions = `${inApp(b) ?`<button data-act="open" class="small">Continue</button>` : ''}<button data-act="done" class="small">${icon('check')}Done</button><button data-act="skip" class="link-btn">Skip</button>`;
@@ -156,7 +167,8 @@ function blockHtml(b, i) {
       <div class="block-head"><span class="chip">${icon(k.icon)}${k.label}</span>${b.auto_done ? `<span class="chip auto-done" title="All its targets were reached, so it was ticked off for you">${icon('check')}target reached</span>` : ''}<span class="muted small">${b.minutes} min${targets.length ? ' · ' + targets.join(' · ') : ''}</span></div>
       <h3>${esc(b.title)}</h3>
       <div class="block-body">${md(b.instructions)}${linkFor(b)}${b.why ? `<p class="why">${esc(b.why)}</p>` : ''}</div>
-      ${b.progress && b.status !== 'skipped' ? `<div class="meters">${meters.join('')}</div>` : ''}
+      ${b.progress && b.status !== 'skipped' ? `<div class="meters">${meters.join('')}</div>${notes.map(n => `<p class="block-note">${esc(n)}</p>`).join('')}` : ''}
+      ${b.carried_from ? '<p class="block-note">Left over from an earlier day</p>' : ''}
     </div>
     <div class="block-actions">${actions}</div></li>`;
 }
@@ -256,6 +268,31 @@ function renderPlan(plan) {
     <ol class="blocks">${plan.blocks.map(blockHtml).join('')}</ol>
     ${done === plan.blocks.length ? `<div class="plan-done">${icon('check')}<b>Alles erledigt!</b> Everything on today's plan is done. Sehr gut!</div>` : ''}`;
 }
+
+// What the last plan didn't get to: add a block to today's plan or drop it. Either way it doesn't come back.
+function renderLeftovers(lo) {
+  S.leftovers = lo;
+  const bl = lo?.blocks || [];
+  if (!bl.length) { $('#plan-leftovers').innerHTML = ''; return; }
+  const head = lo.yesterday ? `Left over from yesterday (${bl.length})` : `Left over from your last plan (${bl.length})`;
+  $('#plan-leftovers').innerHTML = `<div class="leftovers"><h3>${head}</h3><ul>${bl.map(b => {
+    const k = KIND[b.kind] || KIND.other;
+    return `<li data-idx="${b.idx}"><span class="chip">${icon(k.icon)}${k.label}</span><span class="grow">${esc(b.title)}</span>
+      <span class="muted small">${b.minutes || 0} min</span>
+      <button data-carry="add" class="small ghost">${icon('plus')}Add to today</button><button data-carry="drop" class="link-btn">Drop</button></li>`;
+  }).join('')}</ul></div>`;
+}
+
+$('#plan-leftovers').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-carry]');
+  if (!btn || !S.leftovers) return;
+  const idx = +btn.closest('li').dataset.idx;
+  await busy(btn, '', async () => {
+    const r = await api(`/plan/${S.leftovers.plan_id}/blocks/${idx}/carry`, { method: 'POST', body: { action: btn.dataset.carry } });
+    renderLeftovers(r.leftovers);
+    if (btn.dataset.carry === 'add') renderPlan(r.plan);
+  });
+});
 
 $('#weak-topics').addEventListener('click', e => {
   const t = e.target.closest('[data-mk-topic]');
