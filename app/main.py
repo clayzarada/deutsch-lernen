@@ -683,8 +683,8 @@ def check_set(set_id: int, body: dict):
     for eid, r in results.items():
         db.ex("UPDATE exercises SET user_answer=?, correct=?, feedback=?, answered_at=? WHERE id=?",
               (answers[eid], 1 if r["correct"] else 0, r["feedback"], ts, eid))
-        db.ex("INSERT INTO answers(source, topic, correct, ts, date) VALUES(?,?,?,?,?)",
-              ("practice", by_id[eid]["topic"], 1 if r["correct"] else 0, ts, date))
+        db.ex("INSERT INTO answers(source, topic, correct, ts, date, set_id) VALUES(?,?,?,?,?,?)",
+              ("practice", by_id[eid]["topic"], 1 if r["correct"] else 0, ts, date, set_id))
     source_ids = mistakereview.parse_ids(s.get("mistake_ids"))
     if source_ids:  # a mistake drill: its answers count for the mistakes it came from, not as new ones
         out = _set_with_exercises(set_id)
@@ -1607,6 +1607,16 @@ def plan_quick(body: dict):
 @app.post("/api/plan/{plan_id}/blocks/{idx}")
 def plan_block(plan_id: int, idx: int, body: dict):
     return planner.update_block(plan_id, idx, body["action"])
+
+
+@app.get("/api/plan/leftovers")
+def plan_leftovers():
+    return planner.leftovers()
+
+
+@app.post("/api/plan/{plan_id}/blocks/{idx}/carry")
+def plan_carry(plan_id: int, idx: int, body: dict):
+    return planner.carry(plan_id, idx, body.get("action", "add"))
 
 
 @app.get("/api/coach/messages")

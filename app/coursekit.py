@@ -195,7 +195,7 @@ class Course:
         j = self.journey()
         cur = next(s for s in j["stages"] if s["id"] == j["current"])
         todo = [x for x in cur["steps"] if not x["done"]]
-        return {"finished": j["finished"], "title": cur["title"], "planet": cur["planet"], "blurb": cur["blurb"],
+        return {"finished": j["finished"], "stage": cur["id"], "title": cur["title"], "planet": cur["planet"], "blurb": cur["blurb"],
                 "steps_done": len(cur["steps"]) - len(todo), "steps_total": len(cur["steps"]),
                 "next_step": todo[0]["label"] if todo else None,
                 "planets_done": sum(1 for s in j["stages"] if s["complete"]), "planets_total": len(j["stages"]),
@@ -206,5 +206,5 @@ class Course:
         cur = next(s for s in j["stages"] if s["id"] == j["current"])
         return {"what": self.what,
                 "stages_complete": sum(1 for s in j["stages"] if s["complete"]), "stages_total": len(j["stages"]),
-                "finished": j["finished"], "current_stage": f"{cur['title']} ({cur['planet']})",
+                "finished": j["finished"], "current_stage": f"{cur['title']} ({cur['planet']})", "current_stage_id": cur["id"],
                 "steps_left_on_current": [x["label"] for x in cur["steps"] if not x["done"]]}

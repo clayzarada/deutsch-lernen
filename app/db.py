@@ -184,6 +184,9 @@ def _migrate(conn):
     for col in ("stability", "difficulty"):  # FSRS scheduling (srs.py)
         if col not in card_cols:
             conn.execute(f"ALTER TABLE cards ADD COLUMN {col} REAL")
+    if "set_id" not in {r[1] for r in conn.execute("PRAGMA table_info(answers)")}:
+        # the practice set an answer came from, so plan blocks can tell Mistake Book drills apart (NULL before)
+        conn.execute("ALTER TABLE answers ADD COLUMN set_id INTEGER")
     # Cards scheduled before FSRS (or restored from an older backup, or imported from Anki) get a stability and
     # difficulty that keep their current schedule. Runs at every start but only touches cards that lack them.
     from . import srs

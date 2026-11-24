@@ -250,6 +250,13 @@ dialog.modal input { width: 100%; margin: 6px 0 4px; }
 .meters { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; }
 .meters .meter { min-width: 170px; }
 .block-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.block-note { color: var(--muted); font-size: 12.5px; }
+.leftovers { margin-bottom: 14px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--surface-2); }
+.leftovers h3 { font-size: 14px; margin: 0 0 6px; }
+.leftovers ul { list-style: none; padding: 0; margin: 0; }
+.leftovers li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+.leftovers li:first-child { border-top: 0; }
+.leftovers li .grow { flex: 1; min-width: 140px; }
 .plan-done { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 16px; border-radius: var(--r-sm); background: var(--ok-soft); color: var(--ok); }
 
 .side-stack .panel { margin-bottom: 16px; }

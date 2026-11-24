@@ -593,7 +593,7 @@ def make_plan(context, minutes, note):
     s = db.get_settings()
     block = _obj({
         "kind": _enum(PLAN_KINDS), "title": S, "instructions": S, "why": S, "minutes": I,
-        "target_pages": I, "target_questions": I, "target_cards": I,
+        "target_pages": I, "target_questions": I, "target_cards": I, "target_steps": I, "target_writings": I, "stage": S,
         "book_id": I, "chapter_id": I, "start_page": I, "media_id": I, "url": S, "search_query": S})
     schema = _obj({"summary": S, "blocks": _arr(block), "learner_profile": S})
     web = s.get("web_search") == "1"
@@ -610,16 +610,19 @@ def make_plan(context, minutes, note):
         "open the Mistakes page and drill that topic. Name the topic in the title; set target_questions.\n"
         "- writing: the app's Writing desk. Put the exact task in instructions (in German, the way an exam task is "
         "written: situation, 3-4 points to cover, target number of words for the learner's level). Claude marks it "
-        "like the Goethe writing paper and its corrections go to the Mistake Book. writing_desk shows recent scores.\n"
+        "like the Goethe writing paper and its corrections go to the Mistake Book. writing_desk shows recent scores. "
+        "Set target_writings to 1 (the block is done once a text is handed in).\n"
         "- declensions: the Declensions page. It has a guided course (declension_course: planets unlocked in order, "
         "each with a briefing, charts, a drill, a reading, flashcards and a checkpoint) and free rule-based drills. "
         "Declensions need daily repetition until they are automatic, so include a block of 10-20 minutes most days: "
         "tell the learner which steps of the current planet to do (or to take its checkpoint), and once the course is "
-        "finished, to drill the weakest areas in declension_trainer. Set target_questions at about 3 per minute.\n"
+        "finished, to drill the weakest areas in declension_trainer. For course work set stage to the course's "
+        "current_stage_id and target_steps to the number of steps to finish (a step takes about 5 minutes); for free "
+        "drills set target_questions at about 3 per minute. Only that page's work counts toward the block.\n"
         "- verbs: the Verbs page. Same shape: a guided course (verb_course: one tense per stop, from Präsens to Futur II, "
         "then a final mixed stop) and free drills (verb_trainer: conjugation, haben or sein, Partizip II, principal parts, "
         "sentences). Alternate it with declensions, or give both a short block, depending on which is weaker. Say which "
-        "steps of the current stop to do. Set target_questions at about 3 per minute.\n"
+        "steps of the current stop to do. Same targets: stage + target_steps for course work, target_questions for drills.\n"
         "- listening with the app's own audio: if listening_library has an episode that fits (same chapter, few "
         "listens), make a listening block with its media_id and tell the learner how to use it (listen without "
         "the transcript first, then with it, then shadow). If a chapter has no episode yet, you may tell them to "
@@ -632,6 +635,9 @@ def make_plan(context, minutes, note):
         + "- If url is empty, put a good search query in search_query (in German where useful); else search_query = ''.\n"
         "- Unused numeric fields = 0, unused strings = ''.\n"
         "- why: one sentence linking the block to the learner's data.\n"
+        "- skipped_blocks_by_kind counts how often each kind of block was skipped or left undone in the last 7 plans. "
+        "When a kind has 3 or more (skipped + undone), don't plan it the same way again: make it smaller or change "
+        "its approach (e.g. a 40-word message instead of an 80-word letter, 5 minutes instead of 15), and say so in why.\n"
         "summary: two or three sentences on the focus of today.\n"
         "learner_profile: your updated running notes about this learner (strengths, weaknesses, habits, what to "
         "focus on next). Keep what is still true from the old notes. Max 150 words.\n\n"
