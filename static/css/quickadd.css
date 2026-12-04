@@ -1,0 +1,32 @@
+/* Quick add (static/js/quickadd.js): the "New card" button in the sidebar and the small card dialog. */
+#nav a.nav-quick { color: var(--accent); font-weight: 600; }
+#nav a.nav-quick .nav-kbd { margin-left: auto; font-size: 10.5px; font-weight: 600; color: var(--muted); padding: 0 5px; }
+@media (max-width: 860px) { #nav a.nav-quick .nav-kbd { display: none; } }
+
+dialog.qa-modal { width: min(520px, 94vw); padding: 18px 20px 14px; }
+.qa-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.qa-head h2 { margin: 0; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.qa-head h2 .icon { width: 18px; height: 18px; color: var(--accent); }
+.qa-where { display: inline-flex; align-items: center; gap: 5px; max-width: 45%; font-size: 12px; color: var(--muted);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+.qa-where span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.qa-where .icon { width: 13px; height: 13px; flex: none; }
+.qa-modal label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
+dialog.qa-modal input, .qa-modal textarea { width: 100%; margin: 0; }
+.qa-modal #qa-front { font-size: 16px; font-weight: 600; }
+.qa-modal #qa-front::placeholder { font-weight: 400; }
+.qa-modal textarea { resize: vertical; }
+
+.qa-note { margin: 6px 0 0; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.qa-note > .icon { width: 14px; height: 14px; color: var(--ok); }
+.qa-note.found { color: var(--text); }
+.qa-note .ai-tag { margin-right: 2px; }
+
+.qa-dup { margin-top: 8px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--gold-soft);
+  border: 1px solid var(--line-strong); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.qa-dup-card { display: block; color: var(--muted); overflow-wrap: anywhere; }
+
+.qa-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.qa-row select { width: auto; }
+.qa-hint { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
+.qa-hint kbd { color: var(--text); }

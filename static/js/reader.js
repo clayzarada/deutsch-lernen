@@ -440,7 +440,7 @@ function showSide() {
   if ($('#r-body').classList.contains('side-hidden')) $('#r-side-toggle').click();
 }
 
-function cardContext() {
+export function cardContext() {
   return { book_id: R.book?.id, chapter_id: currentChapter()?.id };
 }
 

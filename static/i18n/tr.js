@@ -1087,6 +1087,66 @@ export default {
 
   'Card added': 'Kart eklendi',
 
+  // quick add (Ctrl/Cmd+K, static/js/quickadd.js)
+
+  'New card': 'Yeni kart',
+
+  'New flashcard': 'Yeni kart',
+
+  'New flashcard ({})': 'Yeni kart ({1})',
+
+  'Close (Esc)': 'Kapat (Esc)',
+
+  'Front (German)': 'Ön yüz (Almanca)',
+
+  'A German word to look up, or der Tisch, -e': 'Aranacak bir Almanca kelime ya da der Tisch, -e',
+
+  'Back (meaning)': 'Arka yüz (anlamı)',
+
+  'e.g. table': 'ör. masa',
+
+  'Extra (optional)': 'Ek (isteğe bağlı)',
+
+  'Example sentence, forms, notes': 'Örnek cümle, biçimler, notlar',
+
+  'Card type': 'Kart türü',
+
+  'Ask the AI for the meaning, forms and an example': 'Anlamı, biçimleri ve bir örneği yapay zekâya sorun',
+
+  'AI fill': 'Yapay zekâ ile doldur',
+
+  'Add card': 'Kartı ekle',
+
+  'next field': 'sonraki alan',
+
+  'save': 'kaydet',
+
+  'close': 'kapat',
+
+  'Saved with {}: {}': 'Şununla kaydedilir: {1}: {2}',
+
+  'Filled in from the built-in dictionary.': 'Yerleşik sözlükten dolduruldu.',
+
+  '“{}” is a form of {}.': '“{1}”, {2} kelimesinin bir biçimi.',
+
+  'A compound: gender and plural come from its last part.': 'Birleşik kelime: cinsiyeti ve çoğulu son parçasından gelir.',
+
+  'Press Tab or Enter to use “{}” as the front.': 'Ön yüzde “{1}” kullanmak için Tab ya da Enter tuşuna basın.',
+
+  'Not in the offline dictionary: write the meaning yourself.': 'Çevrimdışı sözlükte yok: anlamını kendiniz yazın.',
+
+  'Not in the offline dictionary: write the meaning yourself, or press AI fill.': 'Çevrimdışı sözlükte yok: anlamını kendiniz yazın ya da Yapay zekâ ile doldur düğmesine basın.',
+
+  'You already have a card for this word:': 'Bu kelime için zaten bir kartınız var:',
+
+  'Open it': 'Aç',
+
+  'Add anyway': 'Yine de ekle',
+
+  'Write a word or phrase first': 'Önce bir kelime ya da ifade yazın',
+
+  'Check it before you save: AI can make mistakes.': 'Kaydetmeden önce kontrol edin: yapay zekâ hata yapabilir.',
+
   '{} due {}': '{1} tekrar · {2}',
 
   '{} due today': 'bugün {1} tekrar',

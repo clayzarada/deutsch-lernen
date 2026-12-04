@@ -447,6 +447,8 @@ function cardRow(c) {
 }
 
 $('#cb-scope').addEventListener('change', e => { S.cardScope = e.target.value; loadCardList(); });
+// A card made with quick add (Ctrl/Cmd+K) while the list is open shows up in it.
+document.addEventListener('cardadded', () => { if (S.view === 'cards' && S.cardTab === 'browse') loadCardList(); });
 let searchTimer;
 $('#cb-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadCardList, 300); });
 
