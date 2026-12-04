@@ -5,6 +5,7 @@ import {
 } from './core.js';
 import { openNotebookBridge } from './notebook.js';
 import { aiTag } from './aitag.js';
+import { readingChapter } from './practice.js';
 
 const STYLE_LABEL = { dialogue: 'Dialogue', podcast: 'Podcast', story: 'Story', imported: 'Imported' };
 const L = { media: null, played: 0, lastTime: 0 };
@@ -13,7 +14,7 @@ registerView('listening', loadListening);
 
 async function loadListening() {
   await loadBooks();
-  $('#l-chapter').innerHTML = chapterOptions(S.listenChapter) || '<option value="">Import a book first</option>';
+  $('#l-chapter').innerHTML = chapterOptions(S.listenChapter || $('#l-chapter').value || readingChapter()) || '<option value="">Import a book first</option>';
   $('#l-generate').disabled = !S.books.length;
   const list = await loadList();
   const want = S.listenMedia || L.media?.id;
@@ -21,8 +22,10 @@ async function loadListening() {
   S.listenChapter = null;
   if (want && list.some(m => m.id === want)) openMedia(want);
   else if (!L.media) {
-    $('#l-player').innerHTML = emptyState('headphones', 'Make your first episode',
-      'Pick a chapter and a style. You get a German dialogue, podcast or story at your level, voiced by two natural speakers, with a transcript, translation and vocabulary list.');
+    $('#l-player').innerHTML = list.length
+      ? emptyState('headphones', 'Pick an episode to listen to', 'Choose one from your audio, or make a new one from a chapter.')
+      : emptyState('headphones', 'Make your first episode',
+        'Pick a chapter and a style. You get a German dialogue, podcast or story at your level, voiced by two natural speakers, with a transcript, translation and vocabulary list.');
   }
 }
 
@@ -35,9 +38,9 @@ function fmt(sec) {
 async function loadList() {
   const list = await api('/media');
   $('#l-list').innerHTML = list.length ? list.map(m => `
-    <div class="set-item ${L.media?.id === m.id ? 'active' : ''}" data-id="${m.id}">
+    <div class="set-item ${L.media?.id === m.id ? 'active' : ''}" data-id="${m.id}" tabindex="0" role="button">
       <span class="res-icon small">${icon(m.source === 'imported' ? 'upload' : 'headphones')}</span>
-      <div class="grow"><div class="set-title">${esc(m.title)}${m.source !== 'imported' ? aiTag() : ''}</div>
+      <div class="grow"><div class="set-title" title="${esc(m.title)}">${esc(m.title)}${m.source !== 'imported' ? aiTag() : ''}</div>
         <div class="muted small">${STYLE_LABEL[m.source] || ''}${m.seconds ? ' · ' + fmt(m.seconds) : ''}${m.chapter ? ' · ' + esc(m.chapter) : ''}${m.listens ? ` · ${icon('check')}${m.listens}×` : ''}</div></div>
     </div>`).join('') : '<p class="muted small">No audio yet.</p>';
   return list;
@@ -46,6 +49,10 @@ async function loadList() {
 $('#l-list').addEventListener('click', e => {
   const item = e.target.closest('.set-item');
   if (item) openMedia(+item.dataset.id);
+});
+$('#l-list').addEventListener('keydown', e => {
+  const item = e.target.closest('.set-item');
+  if (item && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openMedia(+item.dataset.id); }
 });
 
 $('#l-generate').addEventListener('click', e => {

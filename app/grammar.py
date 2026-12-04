@@ -195,10 +195,14 @@ def mistake_topic(m):
 
 def mistake_links(status="open"):
     out = {}
+    tr = lang() == "tr"  # once, not once per mistake (each call reads the settings)
     for m in db.q("SELECT id, topic, question, wrong, correct, explanation, skills FROM mistakes WHERE status=?", (status,)):
         tid = mistake_topic(m)
         if tid:
-            out[m["id"]] = {"id": tid, "title": _pick(TOPIC_BY_ID[tid]["title"])}
+            title = TOPIC_BY_ID[tid]["title"]
+            if isinstance(title, tuple) and len(title) == 2:
+                title = title[1] if tr else title[0]
+            out[m["id"]] = {"id": tid, "title": title}
     return out
 
 

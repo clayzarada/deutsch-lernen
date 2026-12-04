@@ -54,7 +54,7 @@ function render() {
   const learned = M.status === 'learned';
   $('#mk-bar').innerHTML = mistakes.length ? `
     <label class="check"><input type="checkbox" id="mk-all" ${sel && sel === mistakes.length ? 'checked' : ''}> ${sel ? `${sel} selected` : 'Select all'}</label>
-    <span class="grow muted small">${counts.open || 0} to learn · ${counts.learned || 0} learned</span>
+    <span class="grow muted small mk-counts">${learned ? `${counts.open || 0} to learn · ${counts.learned || 0} learned` : ''}</span>
     ${learned ? '' : `<button data-act="free" ${selLinked ? '' : 'disabled'} title="Free drills from the grammar trainers, no AI needed">${icon('rocket')}Free drill</button>
       <button class="ghost" data-act="drill" ${sel ? '' : 'disabled'}>${icon('sparkles')}AI drill</button>
       <button class="ghost" data-act="cards" ${sel ? '' : 'disabled'}>${icon('cards')}Make flashcards</button>`}
@@ -81,7 +81,9 @@ function render() {
         ${m.review_step && !learned ? `<span class="st later" title="Right on ${m.review_step} of 3 separate days in Re-check">${m.review_step}/3 re-checks</span>` : ''}
         ${m.skills?.length && !learned ? `<span class="st new" title="Right on ${m.drill_days} of ${M.data.learned_days} days in the free drill">${icon('rocket')}${m.drill_days}/${M.data.learned_days} days</span>` : ''}
         ${m.learned_by === 'drill' && learned ? `<span class="st later">${icon('rocket')}learned in drills</span>` : ''}
-        ${m.learned_by === 'review' && learned ? `<span class="st later">${icon('check')}learned in re-checks</span>` : ''}</div>
+        ${m.learned_by === 'review' && learned ? `<span class="st later">${icon('check')}learned in re-checks</span>` : ''}
+        ${learned ? '' : `<span class="mk-acts"><button type="button" class="link-btn" data-recheck="${m.id}" title="Answer its question again now, from memory">${icon('undo')}<span>Re-check now</span></button>
+          ${m.card_id ? '' : `<button type="button" class="link-btn" data-mkcard="${m.id}" title="Make a flashcard of this mistake">${icon('cards')}<span>Make a card</span></button>`}</span>`}</div>
     </label>`).join('')
     : emptyState('mistake', learned ? 'Nothing marked as learned yet' : 'No mistakes to learn',
       learned ? '' : 'Mistakes from practice sets and checked textbook pages show up here automatically.');
@@ -128,6 +130,18 @@ $('#mk-list').addEventListener('click', e => {
   if (M.status === 'review') return reviewClick(e);
   const ex = e.target.closest('[data-explain]');
   if (ex) { e.preventDefault(); S.grammarTopic = ex.dataset.explain; return show('grammar'); }
+  const rc = e.target.closest('[data-recheck]');
+  if (rc) { e.preventDefault(); return recheckOne(M.data.mistakes.find(m => m.id === +rc.dataset.recheck)); }
+  const mc = e.target.closest('[data-mkcard]');
+  if (mc) {
+    e.preventDefault();
+    return busy(mc, 'Making...', async () => {
+      const r = await api('/mistakes/cards', { method: 'POST', body: { ids: [+mc.dataset.mkcard] } });
+      toast(r.added ? 'Flashcard made. It\'s in your review now.' : 'This one already has a flashcard');
+      refreshNav();
+      loadMistakes();
+    });
+  }
   if (e.target.closest('[data-free-all]')) { e.preventDefault(); freeDrill(M.data.mistakes.filter(m => m.skills?.length).map(m => m.id)); }
 });
 
@@ -176,12 +190,33 @@ $('#mk-bar').addEventListener('click', async e => {
 // ---------- Re-check: one due mistake at a time, typed from memory ----------
 // Short answers are marked at once. A sentence that differs from the stored one shows the model answer with the
 // differences marked, and you say whether yours was right too (1) or wrong (2). Enter checks, Enter goes on.
-const R = { items: [], i: 0, phase: 'answer', res: null, done: 0, right: 0, learned: 0, learnedWeek: 0, steps: 3, busy: false };
+const R = { items: [], i: 0, phase: 'answer', res: null, done: 0, right: 0, learned: 0, learnedWeek: 0, steps: 3, busy: false, single: false };
+
+// "Re-check now" on a mistake in the list: the same check as the Re-check tab, for just that one, due or not.
+function recheckOne(m) {
+  if (!m) return;
+  const alts = (m.correct || '').split('|').map(a => a.trim()).filter(Boolean);
+  const mode = alts.length && alts.every(a => a.split(/\s+/).length <= 3) ? 'short' : 'sentence';
+  Object.assign(R, { items: [{ ...m, review_step: m.review_step || 0, mode }], i: 0, phase: 'answer', res: null, done: 0,
+    right: 0, learned: 0, steps: 3, busy: false, single: true });
+  M.status = 'review';
+  $$('#mk-status button').forEach(b => b.classList.toggle('active', b.dataset.status === 'review'));
+  $('#mk-topics-panel').hidden = true;
+  $('#mk-bar').innerHTML = '';
+  window.scrollTo({ top: 0 });
+  renderReview();
+}
+
+function backToList() {
+  Object.assign(M, { status: 'open' });
+  R.single = false;
+  loadMistakes();
+}
 
 async function loadReview() {
   const r = await api('/mistakes/review');
   Object.assign(R, { items: r.items, i: 0, phase: 'answer', res: null, done: 0, right: 0, learned: 0,
-    learnedWeek: r.learned_week, steps: r.steps, busy: false });
+    learnedWeek: r.learned_week, steps: r.steps, busy: false, single: false });
   setDue(r.due);
   $('#mk-bar').innerHTML = '';
   renderReview();
@@ -198,6 +233,14 @@ function promptHtml(m) {
 
 function renderReview() {
   const m = R.items[R.i];
+  if (!m && R.single) {
+    $('#mk-list').innerHTML = `<div class="panel rc-done">${icon(R.right ? 'check' : 'undo')}<h2>${R.right ? 'Right this time' : 'Not yet'}</h2>
+      <p class="muted">${R.learned ? 'Learned! It moved to your learned list.' : 'It stays in your Mistake Book and comes back in Re-check.'}</p>
+      <p><button id="rc-back">${icon('undo')}<span>Back to the list</span></button></p></div>`;
+    $('#rc-back').addEventListener('click', backToList);
+    $('#rc-back').focus();
+    return;
+  }
   if (!m) {
     $('#mk-list').innerHTML = R.done
       ? `<div class="panel rc-done">${icon('check')}<h2>All re-checks done for today</h2>
@@ -208,12 +251,13 @@ function renderReview() {
   }
   $('#mk-list').innerHTML = `<div class="panel rc-card">
     <div class="rc-head">${m.topic ? `<span class="chip">${esc(m.topic)}</span>` : ''}${dots(m.review_step)}
-      <span class="grow"></span><span class="muted small">${R.i + 1} / ${R.items.length}</span>${weekLine()}</div>
+      <span class="grow"></span>${R.single ? '<button type="button" class="link-btn" id="rc-cancel">Back to the list</button>' : `<span class="muted small">${R.i + 1} / ${R.items.length}</span>${weekLine()}`}</div>
     ${promptHtml(m)}
     <input id="rc-input" type="text" autocomplete="off" spellcheck="false" lang="de"
       placeholder="${m.mode === 'short' ? 'Your answer' : 'Type the whole sentence'}">
     <div id="rc-result"></div>
     <p class="muted small rc-keys" id="rc-keys">Press Enter to check</p></div>`;
+  $('#rc-cancel')?.addEventListener('click', backToList);
   $('#rc-input').focus();
 }
 
@@ -302,6 +346,7 @@ function reviewClick(e) {
 $('#mk-list').addEventListener('keydown', e => {
   if (e.target.id !== 'rc-input') return;
   if (R.phase === 'grade' && (e.key === '1' || e.key === '2')) { e.preventDefault(); gradeReview(e.key === '1'); return; }
+  if (e.key === 'Escape' && R.single) { e.preventDefault(); backToList(); return; }
   if (e.key !== 'Enter') return;
   e.preventDefault();
   if (R.phase === 'answer') submitReview();
