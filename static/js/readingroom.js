@@ -306,7 +306,8 @@ function renderReader(tokens) {
           <p class="small rr-cov-line"><b id="rr-cov"></b></p>
           <div class="rr-legend small"><span class="rr-w st0">new</span><span class="rr-w st1">seen</span><span class="rr-w st2">learning</span><span class="rr-w st3">known</span></div>
         </div>
-        <div class="panel rr-word" id="rr-word"><p class="muted small">Click any word to look it up and mark how well you know it. With the keyboard: Tab into the text, then use the arrow keys and Enter.</p></div>
+        <div class="panel rr-word" id="rr-word"><p class="muted small">Click any word to look it up and mark how well you know it. With the keyboard: Tab into the text, then use the arrow keys and Enter.</p>
+          <p class="muted small">Keys on a word: K known · L learning · I ignore · F flashcard</p></div>
       </aside>
     </div>`;
   const first = $('#rr-text .rr-w');
@@ -347,6 +348,7 @@ async function openWord(el) {
   try { entries = (await api('/dict?word=' + encodeURIComponent(word))).entries; } catch { /* shown below */ }
   if (R.word?.word !== word) return;
   R.word.entry = entries.find(x => !x.grammar) || null;
+  R.word.looked = true;
   $('#rr-dict').innerHTML = entries.length
     ? `<div class="lookup">${entries.map(dictEntryHtml).join('')}<p class="muted tiny">From the built-in dictionary (Wiktionary), free and offline.</p></div>`
     : `<p class="muted small">This word isn't in the built-in dictionary. Names and rare words often aren't; you can mark it as ignored.</p>`;
@@ -378,15 +380,17 @@ async function addCard(btn) {
   const { entry, lemma, sentence } = R.word;
   const e = entry;
   const front = e ? [e.article, e.word].filter(Boolean).join(' ') + (e.pos === 'noun' && e.plural ? `, ${e.plural}` : '') : lemma;
-  const back = e ? (e.short || e.meanings.slice(0, 2).join('; ')) : '';
-  if (!back) return toast('No dictionary meaning to put on the card. Make it under Flashcards instead.', 'error');
+  let back = e ? (e.short || e.meanings.slice(0, 2).join('; ')) : '';
   const current = R.word;
+  // Not in the dictionary (names, rare words): ask for the meaning here instead of sending the learner elsewhere.
+  if (!back) back = await promptDialog(`Type the meaning of "${lemma}" for the card`, '');
+  if (!back || R.word !== current) return;
   const added = await busy(btn, 'Adding...', async () => {
     const w = cardWord(front);
     const have = await api('/cards?q=' + encodeURIComponent(w));
     if (have.some(c => cardWord(c.front) === w)) { toast('This word is already in your flashcards'); return 'had'; }
-    await api('/cards', { method: 'POST', body: { front, back, extra: [e.pos === 'verb' ? e.forms_text : '', sentence].filter(Boolean).join('\n'),
-      type: e.pos === 'verb' ? 'verb' : 'vocab', tags: ['reading room'] } });
+    await api('/cards', { method: 'POST', body: { front, back, extra: [e?.pos === 'verb' ? e.forms_text : '', sentence].filter(Boolean).join('\n'),
+      type: e?.pos === 'verb' ? 'verb' : 'vocab', tags: ['reading room'] } });
     toast('Card added');
     refreshNav();
     return 'added';
@@ -432,6 +436,20 @@ $('#rr-box').addEventListener('keydown', e => {
   const w = e.target.closest?.('#rr-text .rr-w');
   if (!w) return;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWord(w); return; }
+  // Mark the focused word without leaving the text: K known, L learning, I ignore, F flashcard.
+  const k = !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 ? e.key.toLowerCase() : '';
+  const status = { k: KNOWN, l: LEARNING, i: IGNORED }[k];
+  if (status !== undefined || k === 'f') {
+    e.preventDefault();
+    if (R.word?.lemma !== w.dataset.l || !w.classList.contains('sel')) openWord(w);
+    if (status !== undefined) { setStatus(status); return; }
+    // The card needs the dictionary entry, which the word panel is still looking up.
+    const lemma = w.dataset.l;
+    const card = () => { const b = $('#rr-card'); if (R.word?.lemma === lemma && b && !b.disabled) addCard(b); };
+    const wait = n => { if (R.word?.looked || n > 30) card(); else setTimeout(() => wait(n + 1), 100); };
+    wait(0);
+    return;
+  }
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (!step) return;
   e.preventDefault();

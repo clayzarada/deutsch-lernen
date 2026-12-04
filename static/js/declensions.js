@@ -193,6 +193,7 @@ function makeRunner(box, o) {
         ${q.kind === 'choice' ? choicesHtml(q, r, R.given) : `<input class="dc-input" autocomplete="off" spellcheck="false" placeholder="Your answer" ${answered ? 'readonly' : ''} value="${answered ? esc(R.given) : ''}">`}
         ${answered ? feedbackHtml(q, r, R.given, o.delay?.(r) == null) : `<div class="dc-hint"><span class="muted small">${q.kind === 'choice' ? q.choices.map((_, i) => `<kbd>${i + 1}</kbd>`).join(' ') + ' to answer' : '<kbd>Enter</kbd> to check'}</span><button class="link-btn" data-skip>I don't know</button></div>`}
       </div>`;
+    if (answered && !r.correct) topicLink(box);
     o.afterRender?.();
   };
   R.submit = async value => {
@@ -223,6 +224,7 @@ function makeRunner(box, o) {
   };
   R.key = e => {
     if (e.altKey && e.code === 'KeyG') { e.preventDefault(); $('[data-ghint]', box)?.classList.toggle('shown'); return; }
+    if (e.altKey && e.code === 'KeyH' && $('[data-gtopic]', box)) { e.preventDefault(); $('[data-gtopic]', box).click(); return; }
     if (e.key === 'Enter') {
       if (e.target.closest?.('button, select, a') && !e.target.closest('.dc-card')) return;
       e.preventDefault();
@@ -238,6 +240,8 @@ function makeRunner(box, o) {
   };
   box.addEventListener('pointerdown', e => { if (e.target.closest('[data-ghint]')) e.preventDefault(); }); // keep the cursor in the answer box
   box.addEventListener('click', e => {
+    const gt = e.target.closest('[data-gtopic]');
+    if (gt) { S.grammarTopic = gt.dataset.gtopic; return show('grammar'); }
     if (activeRunner !== R) return;
     if (e.target.closest('[data-ghint]')) return e.target.closest('[data-ghint]').classList.toggle('shown');
     const c = e.target.closest('[data-choice]');
@@ -267,12 +271,25 @@ function feedbackHtml(q, r, given, waits) {
   const seen = new Set();
   const charts = keys.filter(k => { const t = keyTable[k].id; if (seen.has(t)) return false; seen.add(t); return true; }).slice(0, 2)
     .map(k => `<div class="dc-mini">${gridHtml(keyTable[k], { mark: keys })}</div>`).join('');
+  const topicKeys = (r.wrong_parts.length ? r.wrong_parts : q.parts.map(p => p.key)).join(',');
   return `<div class="dc-fb wrong">${icon('x')}<div>
       <p class="dc-answer">${esc(q.full)}</p>
       ${given ? `<p class="muted small">You wrote: ${esc(given)}</p>` : ''}
-      <p class="small">${esc(q.why)}</p></div></div>${ruleNote(q)}
+      <p class="small">${esc(q.why)}</p><p class="dc-topic-link" data-topic-keys="${esc(topicKeys)}"></p></div></div>${ruleNote(q)}
     ${charts ? `<div class="dc-charts">${charts}</div>` : ''}
     ${waits ? '<div class="dc-hint"><span class="muted small"><kbd>Enter</kbd> for the next one. This comes back soon.</span></div>' : ''}`;
+}
+
+// After a wrong answer: a link to the Grammar handbook topic that explains the rule (looked up once per set of skills).
+const topicCache = new Map();
+async function topicLink(box) {
+  const el = $('[data-topic-keys]', box), keys = el?.dataset.topicKeys;
+  if (!keys) return;
+  if (!topicCache.has(keys)) topicCache.set(keys, api('/grammar/skill?keys=' + encodeURIComponent(keys)).then(r => r.topic).catch(() => null));
+  const t = await topicCache.get(keys);
+  if (t && el.isConnected) {
+    el.innerHTML = `<button type="button" class="link-btn" data-gtopic="${esc(t.id)}" title="Open this topic in the Grammar handbook (Alt+H)">${icon('page')}<span>Grammar handbook: ${esc(t.title)}</span></button>`;
+  }
 }
 
 document.addEventListener('keydown', e => {
@@ -428,7 +445,15 @@ function renderStage() {
         <span class="dj-step-meta">${best ? `<small>${best}</small>` : ''}<span class="chip">${x.done ? 'Again' : 'Start'}${icon('right')}</span></span></button>`;
     }).join('')}</div>
     ${s.complete ? '' : `<p class="muted small center dj-testout">${icon('sparkles')}Already know this? Go straight to the <b>checkpoint</b> to test out and ${C.w.unlockNext}.</p>`}`;
+  $('.dj-step:not(.done)', jbox)?.focus({ preventScroll: true });
 }
+
+// The step to do after this one: the next one not done yet on this stage (wrapping round), or none.
+function nextStepOf(stepId) {
+  const steps = stageOf(J.stage)?.steps || [], i = steps.findIndex(x => x.id === stepId);
+  return [...steps.slice(i + 1), ...steps.slice(0, Math.max(0, i))].find(x => !x.done) || null;
+}
+const nextStepBtn = (x, ghost = false) => x ? `<button class="${ghost ? 'ghost' : ''}" data-step="${x.id}">${icon(STEP_ICON[x.id])}Next: ${esc(x.label)}${icon('right')}</button>` : '';
 
 jbox.addEventListener('click', e => {
   if (e.target.closest('[data-map]')) { J.session?.runner?.stop(); J.screen = 'map'; return loadJourney(); }
@@ -565,15 +590,16 @@ async function endSession() {
 // The end-of-step screen, with the kitty.
 function doneScreen({ title, text = '', score = '', extra = '', fail = false, big = false, retry = false, primary = null }) {
   activeRunner = null;
+  const next = fail || primary ? null : nextStepOf(J.step);
   const burst = big ? `<div class="dj-burst">${Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg; animation-delay:${(i % 4) * .08}s">★</i>`).join('')}</div>` : '';
   $('#dj-body').className = 'dj-step-body narrow';
   $('#dj-body').innerHTML = `<div class="dc-card dj-done ${fail ? 'fail' : ''} ${big ? 'big' : ''}">
     <div class="dj-done-kitty">${burst}<svg viewBox="${C.kittyBox}" width="${big ? 150 : 104}">${C.kitty()}</svg></div>
     ${score ? `<div class="dc-end-score">${score}</div>` : ''}
     <h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>${extra}
-    <div class="row dc-end-actions">${primary ? `<button data-done="${primary[1]}">${icon('rocket')}${primary[0]}</button>` : `<button data-done="stage">${icon('check')}${C.w.back}</button>`}
+    <div class="row dc-end-actions">${primary ? `<button data-done="${primary[1]}">${icon('rocket')}${primary[0]}</button>` : `${next ? nextStepBtn(next) : ''}<button data-done="stage" class="${next ? 'ghost' : ''}">${icon('check')}${C.w.back}</button>`}
       ${retry ? `<button class="ghost" data-done="retry">${icon('undo')}${fail ? 'Try again' : 'Go again'}</button>` : ''}</div></div>`;
-  $('[data-done]', jbox)?.focus();
+  $('.dc-end-actions button', jbox)?.focus();
 }
 
 // ---------- step: reading ----------
@@ -614,7 +640,9 @@ async function checkReading() {
   api(C.api + '/record', { method: 'POST', body: { items } }).catch(() => {});
   const r = await finishStep(right, items.length);
   $('#dj-read-result').innerHTML = `<b>${right} of ${items.length} right.</b> ${r.passed ? 'Reading passed!' : `You need ${Math.ceil(items.length * .8)} to pass.`}`;
-  $('#dj-read-check').outerHTML = `<button data-done="stage">${icon('check')}${C.w.back}</button><button class="ghost" id="dj-read-retry">${icon('undo')}Do it again</button>`;
+  const next = r.passed ? nextStepOf('reading') : null;
+  $('#dj-read-check').outerHTML = `${nextStepBtn(next)}<button data-done="stage" class="${next ? 'ghost' : ''}">${icon('check')}${C.w.back}</button><button class="ghost" id="dj-read-retry">${icon('undo')}Do it again</button>`;
+  $('#dj-body .dj-end-row button')?.focus();
 }
 
 // ---------- step: flashcards ----------

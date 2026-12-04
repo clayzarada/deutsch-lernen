@@ -2,6 +2,7 @@
 // common mistakes, a note for Turkish speakers and a "Try it" button that opens the matching drill.
 // The text comes from the server already in the app language (app/grammar_data.py).
 import { $, $$, S, api, esc, icon, store, toast, emptyState, loading, registerView, show } from './core.js';
+import { openCourseLesson } from './course.js';
 
 const G = { index: null, level: store.get('grammarLevel') || '', q: '', hits: null, topic: null, current: null };
 
@@ -32,6 +33,7 @@ function topicButton(t) {
 }
 
 function renderList() {
+  if (!G.index) return;  // a search typed before the topics have loaded
   const shown = G.index.topics.filter(t => !G.level || t.level === G.level);
   let html;
   if (G.hits) {
@@ -88,8 +90,10 @@ function renderTopic() {
     <div class="gr-meta"><span class="gr-lv lv-${t.level}">${t.level}</span><span class="chip">${esc(theme)}</span></div>
     <h2 id="gr-title">${esc(t.title)}</h2>
     <p class="gr-summary">${fmt(t.summary)}</p>
-    ${t.try ? `<div class="gr-try"><button type="button" data-try>${icon('target')}<span>Try it</span></button><span class="muted small">Practise this in the app's free drills.</span></div>` : ''}
+    ${t.try ? `<div class="gr-try"><button type="button" data-try>${icon('target')}<span>Try it</span></button><span class="muted small">Practice this in the app's free drills.</span></div>` : ''}
     <div class="gr-body">${t.body.map(blockHtml).join('')}</div>
+    ${t.lessons?.length ? `<div class="gr-lessons"><span class="muted small">In the course:</span>${t.lessons.map(l =>
+      `<button type="button" class="chip-btn" data-lesson="${esc(l.id)}"><span class="gr-lv lv-${l.level}">${l.level}</span><span data-no-i18n>${esc(l.title)}</span></button>`).join('')}</div>` : ''}
     <h3>Examples</h3>
     <div class="ls-ex">${t.examples.map(e => `<div><span lang="de">${fmt(e.de)}</span><small>${esc(e.tr)}</small></div>`).join('')}</div>
     <h3>Common mistakes</h3>
@@ -124,6 +128,8 @@ document.addEventListener('click', e => {
   const t = e.target.closest('#view-grammar [data-topic]');
   if (t) return openTopic(t.dataset.topic, { scroll: !!t.closest('.gr-nav') });
   if (e.target.closest('#gr-topic [data-try]') && G.topic?.try) tryIt(G.topic.try);
+  const lesson = e.target.closest('#gr-topic [data-lesson]');
+  if (lesson) openCourseLesson(lesson.dataset.lesson);
 });
 
 let searchTimer = null;
@@ -137,6 +143,19 @@ $('#gr-q').addEventListener('input', () => {
     if (G.q === q) renderList();
   }, 150);
 });
+// Arrow keys walk the topic list (from the search box too); Enter or Space on a topic opens it.
+document.addEventListener('keydown', e => {
+  if (S.view !== 'grammar' || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  if (!e.target.closest?.('#gr-q, #gr-list .gr-item')) return;
+  const items = $$('#gr-list .gr-item');
+  if (!items.length) return;
+  e.preventDefault();
+  const i = items.indexOf(e.target);
+  const next = i < 0 ? (e.key === 'ArrowDown' ? items[0] : null) : items[i + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (next) next.focus();
+  else if (i === 0 && e.key === 'ArrowUp') $('#gr-q').focus();
+});
+
 $('#gr-q').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   e.preventDefault();

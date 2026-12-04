@@ -1,0 +1,11 @@
+/* Learn pages (Declensions, Verbs, Grammar, Reading room): small additions that link the pages together. */
+
+/* After a wrong drill answer: the Grammar handbook topic that explains the rule. */
+.dc-topic-link { margin: 6px 0 0; }
+.dc-topic-link:empty { display: none; }
+.dc-topic-link .link-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; text-align: left; }
+.dc-topic-link .icon { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* Grammar handbook: the course lessons that teach the topic. */
+.gr-lessons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 4px; }
+.gr-lessons .chip-btn { display: inline-flex; align-items: center; gap: 6px; }

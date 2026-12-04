@@ -19,3 +19,17 @@
 @media (max-width: 640px) {
   .level-meter { display: none; }
 }
+
+/* Progress bars: in the column-flex header the shared .meter-bar (flex: 1) collapsed to zero height, and inside the
+   level headers its track had the same color as the header, so only the filled part showed. */
+.course-progress .meter-bar { flex: none; height: 6px; background: var(--line-strong); }
+.course-level > summary .meter-bar { background: var(--line-strong); }
+
+/* Inside a lesson: the note under the words, and the way from the grammar point to the handbook and a drill. */
+.lesson-note { align-items: center; gap: 10px; margin-top: 14px; }
+.lesson-note p { margin: 0; }
+.lesson-in-cards { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); }
+.lesson-in-cards .icon { width: 14px; height: 14px; }
+.lesson-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid var(--line); }
+.lesson-topic b { color: var(--text); font-weight: 600; }

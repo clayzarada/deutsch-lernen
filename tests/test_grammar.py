@@ -234,3 +234,32 @@ def test_typed_next_api(client):
     q = client.post("/api/wordorder/typed/next", json={"rules": ["sub"]}).json()
     s = wordorder.SENTENCES[q["id"]]
     assert s["rule"] == "sub" and q["start"] == " ".join(s["chunks"][:s["lock"]]) and q["meaning"] and q["tiles"]
+
+
+# ---------- links between the Learn pages ----------
+def test_skill_api_points_a_drill_question_to_its_topic(client):
+    r = client.get("/api/grammar/skill", params={"keys": "def:akk:m,trig:w:vor:wohin"}).json()
+    assert r["topic"]["id"] == "accusative" and r["topic"]["title"] and r["topic"]["try"]
+    assert client.get("/api/grammar/skill", params={"keys": "nonsense"}).json() == {"topic": None}
+    for _ in range(60):  # every drill family links somewhere
+        for q in (decl.next_question(None, None, [], None), verbs.next_question(None, None, [], None)):
+            keys = ",".join(p["key"] for p in q["parts"])
+            assert client.get("/api/grammar/skill", params={"keys": keys}).json()["topic"], q["key"]
+
+
+def test_every_course_lesson_topic_exists_and_links_back(client):
+    from app import lessons
+    from app.grammar_data import TOPIC_BY_ID
+    assert set(lessons.LESSON_TOPIC) <= set(lessons.BY_ID)
+    assert all(t in TOPIC_BY_ID for t in lessons.LESSON_TOPIC.values())
+    l = client.get("/api/lessons/mode").json()
+    assert l["topic"]["id"] == "adj-der" and l["topic"]["try"]["view"] == "decl"
+    t = client.get("/api/grammar/topic/adj-der").json()
+    assert {"id": "mode", "title": l["title"], "level": "A2"} in t["lessons"]
+
+
+def test_es_pronoun_never_follows_a_preposition():
+    for _ in range(200):
+        for key in ("pers:akk:es", "pers:dat:es"):
+            full = decl._gen_pers(key)["full"]
+            assert not re.search(r"\b(für|auf|ohne|mit|bei) (es|ihm)\b", full, re.I), full

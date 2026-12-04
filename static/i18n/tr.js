@@ -1772,6 +1772,8 @@ export default {
 
   'Back to the planet': 'Gezegene dön',
 
+  'Next: {}': 'Sıradaki: {1}',
+
   'Do it again': 'Tekrar yap',
 
   'rule · {} to go': 'kural · {1} kaldı',
@@ -2364,6 +2366,8 @@ export default {
   'Well done! Saved as finished.': 'Tebrikler! Bitirildi olarak kaydedildi.',
   '{} words marked as known': '{1} kelime bilinen olarak işaretlendi',
   'new': 'yeni', 'seen': 'görüldü', 'learning': 'öğreniliyor', 'known': 'biliniyor',
+  'Keys on a word: K known · L learning · I ignore · F flashcard': 'Kelimedeyken tuşlar: K biliniyor · L öğreniliyor · I yok say · F kart ekle',
+
   'Click any word to look it up and mark how well you know it. With the keyboard: Tab into the text, then use the arrow keys and Enter.': "Anlamına bakmak ve ne kadar iyi bildiğinizi işaretlemek için herhangi bir kelimeye tıklayın. Klavyeyle: Tab ile metne geçin, sonra ok tuşlarını ve Enter'ı kullanın.",
   'Dictionary form:': 'Sözlük biçimi:',
   'Known': 'Biliniyor',
@@ -2373,6 +2377,7 @@ export default {
   'Read aloud from here': 'Buradan itibaren sesli oku',
   "This word isn't in the built-in dictionary. Names and rare words often aren't; you can mark it as ignored.": 'Bu kelime yerleşik sözlükte yok. İsimler ve nadir kelimeler çoğu zaman bulunmaz; bu kelimeyi yok sayılan olarak işaretleyebilirsiniz.',
   'In your flashcards': 'Kartlarınızda var',
+  'Type the meaning of "{}" for the card': '"{1}" kelimesinin anlamını kart için yazın',
   'No dictionary meaning to put on the card. Make it under Flashcards instead.': 'Karta yazılacak bir sözlük anlamı yok. Kartı bunun yerine Kartlar bölümünde oluşturun.',
   'This word is already in your flashcards': 'Bu kelime zaten kartlarınızda var',
   'Asking the AI...': 'Yapay zekâya soruluyor...',
@@ -2410,7 +2415,10 @@ export default {
   'Opening...': 'Açılıyor...',
   'This topic could not be opened': 'Bu konu açılamadı',
   'Try it': 'Alıştırma yap',
-  "Practise this in the app's free drills.": 'Bunu uygulamanın ücretsiz alıştırmalarında çalışın.',
+  'Grammar handbook: {}': 'Dilbilgisi el kitabı: {1}',
+  'In the course:': 'Kursta:',
+  'Open this topic in the Grammar handbook (Alt+H)': 'Bu konuyu Dilbilgisi el kitabında aç (Alt+H)',
+  "Practice this in the app's free drills.": 'Bunu uygulamanın ücretsiz alıştırmalarında çalışın.',
   'Examples': 'Örnekler',
   'Common mistakes': 'Sık yapılan hatalar',
   'For Turkish speakers': 'Türkçe konuşanlar için',
@@ -2484,6 +2492,11 @@ export default {
   "You need {}% to finish the lesson. Look through the grammar again and have another go.": "Dersi bitirmek için %{1} gerekir. Dilbilgisine bir daha göz atın ve tekrar deneyin.",
   "That was the last {} lesson. The {} test checks the whole level.": "Bu, son {1} dersiydi. {2} testi bütün seviyeyi ölçer.",
   "Add {} words to my flashcards": "{1} kelimeyi kartlarıma ekle",
+  "These words are in your flashcards": "Bu kelimeler kartlarınızda",
+  "More on this:": "Daha fazlası:",
+  "Open in the Grammar handbook": "Dilbilgisi el kitabında aç",
+  "Practice this": "Bunu çalış",
+  "Practice this grammar": "Bu dilbilgisini çalış",
   "Take the {} test": "{1} testine gir",
   "Next lesson": "Sonraki ders",
   "Do the quiz again": "Testi tekrar yap",

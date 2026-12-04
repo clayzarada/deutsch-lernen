@@ -742,7 +742,10 @@ def _gen_pers(key):
     _f, case, p = key.split(":")
     label, _nom, akk, dat = PERSONS[p]
     form = akk if case == "akk" else dat
-    frame = random.choice(PERS_FRAMES[case])
+    frames = PERS_FRAMES[case]
+    if p == "es":  # after a preposition German uses da- words for things (ohne es -> ohne das, mit es -> damit)
+        frames = [f for f in frames if not re.search(r"(?i)(?<![a-zäöü])(für|auf|ohne|mit|bei) ___", f)]
+    frame = random.choice(frames)
     full = frame.replace("___", form)
     return _q("pers", key, frame, [form], form, _pers_why(case, p, form), label, case, hide_case=True, full=full)
 
