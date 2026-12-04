@@ -187,3 +187,13 @@ def test_quick_plan_sizes_the_mistake_block_from_due_rechecks():
     plan = planner.quick_plan(60)
     block = next(b for b in plan["blocks"] if b["kind"] == "mistakes")
     assert block["sub"] == "review" and block["target_questions"] == min(due, block["minutes"] * 3)
+
+
+def test_rechecking_before_the_day_is_practice_only(day):
+    """'Re-check now' on a mistake that isn't due: right doesn't move it up; wrong still resets it."""
+    mid = _add(due=(D0 + dt.timedelta(days=3)).isoformat())
+    r = mr.check(mid, 'einen')
+    assert (r['result'], r['outcome'], r['step']) == ('right', 'early', 0)
+    assert _m(mid)['review_due'] == (D0 + dt.timedelta(days=3)).isoformat()
+    r = mr.check(mid, 'eine')
+    assert r['outcome'] == 'reset' and _m(mid)['times'] == 2

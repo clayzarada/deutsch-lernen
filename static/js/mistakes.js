@@ -267,6 +267,7 @@ function diffHtml(diff) {
 
 function outcomeText(r) {
   if (r.outcome === 'learned') return 'Learned! It moves to your learned list.';
+  if (r.outcome === 'early') return 'Right! It still comes back on its planned day, since spacing it out is what makes it stick.';
   if (r.outcome === 'same_day') return 'Already counted today. A right answer counts once a day.';
   if (r.outcome === 'reset') return 'It comes back tomorrow.';
   return r.next_in === 1 ? 'Next re-check tomorrow.' : `Next re-check in ${r.next_in} days.`;

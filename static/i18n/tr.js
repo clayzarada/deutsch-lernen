@@ -850,6 +850,7 @@ export default {
   'Press Enter for the next one': 'Sonraki için Enter’a basın',
   'Press 1 or 2': '1 veya 2’ye basın',
   'Learned! It moves to your learned list.': 'Öğrenildi! Öğrenilenler listenize geçiyor.',
+  'Right! It still comes back on its planned day, since spacing it out is what makes it stick.': 'Doğru! Yine de planlanan gününde geri gelecek, çünkü aralıklı tekrar kalıcı öğrenmeyi sağlar.',
   'Already counted today. A right answer counts once a day.': 'Bugün zaten sayıldı. Doğru cevap günde bir kez sayılır.',
   'It comes back tomorrow.': 'Yarın tekrar gelecek.',
   'Next re-check tomorrow.': 'Sonraki tekrar kontrol yarın.',

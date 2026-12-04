@@ -125,7 +125,10 @@ def _record(m, right):
     """One answer to a re-check: counted in the answers log (stats, plan progress) and on the ladder."""
     db.ex("INSERT INTO answers(source, topic, correct, ts, date) VALUES(?,?,?,?,?)",
           ("mistakes", m["topic"], 1 if right else 0, db.now(), db.today()))
-    outcome = _step(m, right)
+    # Re-checking a mistake before its day (e.g. "Re-check now" from the list) is practice: a right answer doesn't
+    # move it up the ladder, so the spacing still does its work. A wrong answer counts as usual.
+    early = right and m["reviewed_on"] != _day() and (m["review_due"] or "") > _day()
+    outcome = "early" if early else _step(m, right)
     fresh = db.q1("SELECT review_step, review_due FROM mistakes WHERE id=?", (m["id"],))
     next_in = (dt.date.fromisoformat(fresh["review_due"]) - db.study_date()).days if fresh["review_due"] else None
     return {"result": "right" if right else "wrong", "outcome": outcome, "step": fresh["review_step"] or 0,
