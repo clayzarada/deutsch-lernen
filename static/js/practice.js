@@ -1,5 +1,5 @@
 // Practice page: generate exercise sets per chapter, answer them, get them graded.
-import { $, $$, S, api, esc, icon, busy, loading, emptyState, confirmDialog, toast, loadBooks, chapterOptions, registerView, isActive, store } from './core.js';
+import { $, $$, S, api, esc, icon, busy, loading, emptyState, confirmDialog, toast, loadBooks, chapterOptions, registerView, isActive, store, modLabel } from './core.js';
 import { aiTag } from './aitag.js';
 
 const TYPE_LABEL = {
@@ -118,7 +118,7 @@ function renderSet(s, drafts = {}) {
       <div class="row"><button data-check>${icon('check')}<span>Check answers</span></button>
         <button id="p-reset" class="ghost">${icon('undo')}Start over</button></div>
     </div>
-    ${finished ? '' : '<p class="muted small set-hint"><kbd>Enter</kbd> checks the question you\'re on and moves to the next. For longer answers use <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</p>'}
+    ${finished ? '' : '<p class="muted small set-hint"><kbd>Enter</kbd> checks the question you\'re on and moves to the next. For longer answers use <kbd>' + modLabel + '</kbd>+<kbd>Enter</kbd>.</p>'}
     ${finished ? `<div class="result ${wrong ? '' : 'perfect'}"><b>${right}/${s.exercises.length}</b> ${wrong ? `correct. Try the ${wrong} you missed again?` : 'Perfekt! Every answer right.'}
       ${wrong ? `<button id="p-retry" class="small">${icon('undo')}Retry wrong ones</button>` : ''}</div>` : ''}
     ${s.exercises.map((e, i) => `

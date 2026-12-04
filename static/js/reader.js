@@ -2,7 +2,7 @@
 // word lookups, AI marking of a page, and reading-time tracking.
 import {
   $, $$, S, api, esc, icon, md, toast, busy, loading, emptyState, store,
-  loadBooks, registerView, show, isActive, cardEditor, playClip, hearButton,
+  loadBooks, registerView, show, isActive, cardEditor, playClip, hearButton, download, modKey,
 } from './core.js';
 import { aiTag } from './aitag.js';
 import { openNotebookBridge } from './notebook.js';
@@ -352,7 +352,7 @@ $('#r-fit').addEventListener('click', () => { R.zoom = 1; renderPage(); });
 $('#r-export').addEventListener('click', async () => {
   if (!R.book) return;
   await flushSaves();
-  window.location.href = `/api/books/${R.book.id}/export`;
+  download(`/api/books/${R.book.id}/export`);
 });
 $('#r-side-toggle').addEventListener('click', () => {
   const hidden = $('#r-body').classList.toggle('side-hidden');
@@ -379,7 +379,7 @@ document.addEventListener('keydown', e => {
   if (S.view !== 'reader' || e.target.closest('input, textarea, select, [contenteditable]')) return;
   if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); goPage(R.page + 1); }
   else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPage(R.page - 1); }
-  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); removeAnnot(R.history.at(-1)); }
+  else if (modKey(e) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); removeAnnot(R.history.at(-1)); }
   else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
     const tool = { r: 'select', t: 'text', p: 'pen', h: 'highlight', e: 'erase' }[e.key.toLowerCase()];
     if (tool) setTool(tool);

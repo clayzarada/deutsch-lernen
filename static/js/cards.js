@@ -1,7 +1,8 @@
 // Flashcards page: spaced-repetition review, browsing/editing/generating cards, Anki export.
 import {
   $, $$, S, api, esc, icon, busy, toast, emptyState, loadBooks, chapterOptions, scopeParams, queryString,
-  registerView, cardEditor, setBadge, confirmDialog, hearButton, refreshNav, loading, fillIcons,
+  registerView, cardEditor, setBadge, confirmDialog, hearButton, refreshNav, loading, fillIcons, download, modKey, modLabel,
+  altCombo,
 } from './core.js';
 import { aiTag, isAiCard } from './aitag.js';
 
@@ -130,7 +131,7 @@ function renderReview() {
     <div class="flash ${R.revealed ? 'revealed' : ''}">
       <div class="flash-type">${esc(c.type)}${c.due ? '' : ' · new'}${isAiCard(c) ? ' ' + aiTag() : ''}${c.lapses >= TRICKY ? ` · <span class="tricky" title="Consider rewording it or adding a hint (Browse & create → edit)">tricky: missed ${c.lapses} times</span>` : ''}</div>
       ${frontHtml(c)}
-      ${!R.revealed && hintTopics(c).length ? `<button class="flash-hint" id="rv-hint" title="Show which grammar point this card is about (Alt+H)">${icon('sparkles')}<span class="q">Hint</span><span class="a">${hintTopics(c).map(esc).join(' · ')}</span></button>` : ''}
+      ${!R.revealed && hintTopics(c).length ? `<button class="flash-hint" id="rv-hint" title="Show which grammar point this card is about (${altCombo('H')})">${icon('sparkles')}<span class="q">Hint</span><span class="a">${hintTopics(c).map(esc).join(' · ')}</span></button>` : ''}
       ${R.revealed ? `<div class="flash-answer"><div class="flash-back">${esc(c.back)}</div>
         ${c.extra ? `<div class="flash-extra">${esc(c.extra)}</div>` : ''}
         ${R.typed ? `<div class="typed ${typedOk ? 'ok' : 'bad'}">${icon(typedOk ? 'check' : 'x')}You typed: ${esc(R.typed)}</div>` : ''}</div>`
@@ -193,7 +194,7 @@ async function grade(g) {
   renderReview();
 }
 
-const undoHtml = () => '<p class="center rv-undo"><button class="link-btn" id="rv-undo">' + icon('undo') + 'Undo last grade <kbd>Ctrl</kbd>+<kbd>Z</kbd></button></p>';
+const undoHtml = () => '<p class="center rv-undo"><button class="link-btn" id="rv-undo">' + icon('undo') + `Undo last grade <kbd>${modLabel}</kbd>+<kbd>Z</kbd></button></p>`;
 
 // Take back the last grade: the card returns to the front with its old schedule.
 async function undoGrade() {
@@ -241,7 +242,7 @@ async function loadStats() {
 
 document.addEventListener('keydown', e => {
   if (S.view !== 'cards' || S.cardTab !== 'review') return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && R.undo && !(e.target.closest('input, textarea') && e.target.value)) {
+  if (modKey(e) && !e.shiftKey && e.key.toLowerCase() === 'z' && R.undo && !(e.target.closest('input, textarea') && e.target.value)) {
     e.preventDefault();
     return undoGrade();
   }
@@ -540,7 +541,7 @@ function renderWords(words) {
 
 // ---------- Anki ----------
 $('#anki-download').addEventListener('click', () => {
-  window.location.href = '/api/anki/export?' + queryString(scopeParams($('#anki-scope').value));
+  download('/api/anki/export?' + queryString(scopeParams($('#anki-scope').value)));
 });
 $('#anki-push').addEventListener('click', e => busy(e.currentTarget, 'Sending...', async () => {
   const r = await api('/anki/push', { method: 'POST', body: scopeParams($('#anki-scope').value) });

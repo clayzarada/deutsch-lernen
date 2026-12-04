@@ -118,7 +118,7 @@ jobs:
           done
           iconutil -c icns build/icon.iconset -o build/icon.icns
 
-      # Keep these flags the same as in build_mac.command.
+      # Keep these flags the same as in build_mac.command (tests/test_mac.py checks).
       - name: Build the app
         run: |
           pyinstaller --noconfirm --clean --log-level WARN --windowed \

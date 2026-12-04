@@ -1,5 +1,7 @@
 // Umlaut helper: a small ä ö ü ß bar next to any text field you're typing in,
-// plus shortcuts: Alt+A/O/U/S → ä ö ü ß, and Alt+Shift+A/O/U → Ä Ö Ü.
+// plus shortcuts: Alt+A/O/U/S → ä ö ü ß, and Alt+Shift+A/O/U → Ä Ö Ü (on a Mac Option, ⌥, instead of Alt).
+// A Mac's own way of typing umlauts, Option+U and then the vowel, keeps working: see the keydown handler.
+import { isMac, altCombo } from './core.js';
 
 const CHARS = ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'];
 const KEYS = { a: 'ä', o: 'ö', u: 'ü', s: 'ß' };
@@ -10,7 +12,9 @@ bar.id = 'umlaut-bar';
 bar.className = 'umlaut-bar hidden';
 bar.innerHTML = CHARS.map(c => {
   const key = Object.keys(KEYS).find(k => KEYS[k] === c.toLowerCase());
-  const hint = key ? `Alt+${c === c.toLowerCase() ? '' : 'Shift+'}${key.toUpperCase()}` : '';
+  const shift = c !== c.toLowerCase();
+  // On a Mac, Option+U starts the system's own umlaut (then the vowel), so ü is Option+U and then U.
+  const hint = !key ? '' : isMac && c === 'ü' ? '⌥U then U' : altCombo(key.toUpperCase(), shift);
   return `<button type="button" data-ch="${c}" title="${hint}">${c}</button>`;
 }).join('');
 document.body.append(bar);
@@ -68,6 +72,9 @@ bar.addEventListener('click', e => {
 
 document.addEventListener('keydown', e => {
   if (!e.altKey || e.ctrlKey || e.metaKey || !editable(e.target)) return;
+  // A dead key (Option+U on a Mac: the system then turns the next vowel into ä/ö/ü) or text being composed
+  // belongs to the keyboard: taking it over would type "ü" and then the vowel too.
+  if (e.key === 'Dead' || e.isComposing) return;
   const ch = KEYS[e.code.replace('Key', '').toLowerCase()];
   if (!ch) return;
   e.preventDefault();

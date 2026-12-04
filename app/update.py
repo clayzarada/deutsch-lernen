@@ -11,7 +11,7 @@ Installing depends on how the app was installed:
   (Files the app downloads itself don't get Windows' "from the internet" mark, so the new version starts fast.)
 - "git": a copy run from its source folder that is a git checkout (the owner's own copy). The new code is pulled
   from GitHub; the learner reopens the app to load it.
-- "mac": the Mac app. GitHub builds a ready-made app for every release (.github/workflows/mac-app.yml); it is
+- "mac": the Mac app. GitHub builds a ready-made app for every release (.github/workflows/release.yml); it is
   downloaded and unpacked next to the learner's data, then a small helper script waits for the app to quit, swaps
   the new app into place and opens it. Data lives in ~/Library/Application Support/Deutsch lernen, never touched.
 - "manual": anything else. The banner links to the download page instead.
@@ -95,7 +95,8 @@ def status(force=False):
     latest = cached["tag"].lstrip("v")
     kind = install_kind()
     assets = cached.get("assets", {})
-    can = kind == "git" or (kind == "windows" and WINDOWS_ASSET in assets) or (kind == "mac" and MAC_ASSET in assets)
+    can = kind == "git" or (kind == "windows" and WINDOWS_ASSET in assets) or (
+        kind == "mac" and MAC_ASSET in assets and mac_can_replace())
     return {"current": VERSION, "ok": True, "latest": latest, "newer": _parse(latest) > _parse(VERSION),
             "notes": cached["notes"], "published": cached["published"], "download": DOWNLOAD_PAGE,
             "checked_at": cached["checked_at"], "install": kind if can else "manual"}
@@ -236,17 +237,23 @@ start "" "%DL_APP%\Deutsch lernen.exe"
 
 MAC_HELPER = """#!/bin/sh
 # Deutsch lernen updater: waits for the app to quit, swaps in the new version, opens it again.
+# Paths come in as DL_APP, DL_NEW, DL_WORK and DL_LOG (environment), so any letters in them are safe.
 while kill -0 {pid} 2>/dev/null; do sleep 1; done
-xattr -dr com.apple.quarantine "{new}" 2>/dev/null
-rm -rf "{app}.old"
-if mv "{app}" "{app}.old" && ditto "{new}" "{app}"; then
-  rm -rf "{app}.old"
+xattr -dr com.apple.quarantine "$DL_NEW" 2>/dev/null
+rm -rf "$DL_APP.old"
+if mv "$DL_APP" "$DL_APP.old"; then
+  if ditto "$DL_NEW" "$DL_APP"; then
+    rm -rf "$DL_APP.old"
+  else
+    echo "update: couldn't copy in the new app, putting the old one back" >> "$DL_LOG"
+    rm -rf "$DL_APP"; mv "$DL_APP.old" "$DL_APP"
+  fi
 else
-  echo "update: couldn't replace the app" >> "{log}"
-  rm -rf "{app}"; mv "{app}.old" "{app}"
+  # Nothing was moved, so the old app is still whole: leave it alone.
+  echo "update: couldn't move the old app aside, keeping it" >> "$DL_LOG"
 fi
-open "{app}"
-rm -rf "{work}"
+open "$DL_APP"
+rm -rf "$DL_WORK"
 """
 
 
@@ -255,13 +262,25 @@ def mac_app_path():
     return Path(sys.executable).resolve().parents[2]
 
 
+def mac_can_replace():
+    """The updater swaps the whole .app, so it must sit in a folder the learner can change. Not so for an app opened
+    straight from Downloads (macOS then runs a read-only copy, "App Translocation") or one in a folder owned by
+    another user: those get the "Download update" link instead of "Update now"."""
+    try:
+        app = mac_app_path()
+        return "/AppTranslocation/" not in str(app) and os.access(app.parent, os.W_OK) and os.access(app, os.W_OK)
+    except (OSError, IndexError):
+        return False
+
+
 def _restart_mac():
     work = _work_dir()
     helper = work.parent / "finish-update.sh"
-    helper.write_text(MAC_HELPER.format(pid=os.getpid(), app=mac_app_path(), new=work / "staging" / "Deutsch lernen.app",
-                                        log=work.parent / "app.log", work=work), encoding="utf-8")
+    helper.write_text(MAC_HELPER.format(pid=os.getpid()), encoding="utf-8")
+    env = {**os.environ, "DL_APP": str(mac_app_path()), "DL_NEW": str(work / "staging" / "Deutsch lernen.app"),
+           "DL_WORK": str(work), "DL_LOG": str(work.parent / "app.log")}
     subprocess.Popen(["/bin/sh", str(helper)], start_new_session=True, close_fds=True, cwd=str(work.parent),
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     _set(stage="restarting")
 
     def quit_soon():

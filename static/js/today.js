@@ -1,5 +1,5 @@
 // Today page: stats, weekly chart, weak topics and the coach's daily plan.
-import { $, S, api, esc, icon, md, busy, loading, registerView, show, updateNavStatus } from './core.js';
+import { $, S, api, esc, icon, md, busy, loading, registerView, show, updateNavStatus, openExternal } from './core.js';
 import { openReader } from './reader.js';
 import { kittySvg, hopliteKittySvg } from './declensions.js';
 import { aiTag } from './aitag.js';
@@ -336,7 +336,7 @@ function openBlock(b) {
   else if (b.kind === 'verbs') show('verbs');
   else if (b.kind === 'writing') { S.writingTask = { id: 'plan-' + S.plan.id, title: b.title, kind: 'From your plan', task: b.instructions, level: S.settings.level }; show('writing'); }
   else if (b.media_id) { S.listenMedia = b.media_id; show('listening'); }
-  else if (b.url) window.open(b.url, '_blank', 'noopener');
+  else if (b.url) openExternal(b.url);
 }
 
 $('#plan-quick').addEventListener('click', e => busy(e.currentTarget, 'Planning...', async () => {

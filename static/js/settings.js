@@ -1,5 +1,5 @@
 // Resources and Settings pages.
-import { $, S, api, esc, icon, toast, registerView, confirmDialog, emptyState, updateNavStatus, playClip, setNavLayout } from './core.js';
+import { $, S, api, esc, icon, toast, registerView, confirmDialog, emptyState, updateNavStatus, playClip, setNavLayout, download, openExternal } from './core.js';
 import { setLanguage } from './i18n.js';
 
 // ---------- resources ----------
@@ -200,11 +200,11 @@ $('#account-box').addEventListener('click', async e => {
       } finally { ACC.verifying = false; }
     } else if (id === 'acct-buy-yearly' || id === 'acct-buy-monthly') {
       const { url } = await api('/account/checkout', { method: 'POST', body: { plan: id.endsWith('yearly') ? 'yearly' : 'monthly' } });
-      window.open(url, '_blank', 'noopener');
+      openExternal(url);
       watchForPlus();
     } else if (id === 'acct-manage') {
       const { url } = await api('/account/portal', { method: 'POST' });
-      window.open(url, '_blank', 'noopener');
+      openExternal(url);
     } else if (id === 'acct-refresh') {
       await refreshAfterAccount(await api('/account?refresh=true'));
     } else if (id === 'acct-out') {
@@ -287,7 +287,7 @@ $('#backup-box').addEventListener('click', async e => {
   } catch (err) { toast(err.message, 'error'); }
 });
 
-$('#backup-save').addEventListener('click', () => { window.location.href = '/api/backups/export'; });
+$('#backup-save').addEventListener('click', () => download('/api/backups/export'));
 $('#backup-load').addEventListener('click', () => $('#backup-load-file').click());
 $('#backup-load-file').addEventListener('change', async e => {
   const f = e.target.files[0];

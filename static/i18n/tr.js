@@ -437,6 +437,8 @@ export default {
   'Copy': 'Kopyala',
 
   'Copied': 'Kopyalandı',
+  "Couldn't copy. Select the text and copy it yourself.": 'Kopyalanamadı. Metni seçip kendiniz kopyalayın.',
+  '⌥U then U': '⌥U, sonra U',
 
   'Clear': 'Temizle',
 
@@ -1009,7 +1011,7 @@ export default {
 
   'Consider rewording it or adding a hint (Browse & create → edit)': 'Yeniden yazmayı veya ipucu eklemeyi düşünün (Göz at ve oluştur → düzenle)',
 
-  'Show which grammar point this card is about (Alt+H)': 'Bu kartın hangi dilbilgisi konusuyla ilgili olduğunu göster (Alt+H)',
+  'Show which grammar point this card is about ({})': 'Bu kartın hangi dilbilgisi konusuyla ilgili olduğunu göster ({1})',
 
   'You typed: {}': 'Yazdığınız: {1}',
 
@@ -1690,7 +1692,7 @@ export default {
 
   'Type the missing phrase in the right case': 'Eksik ifadeyi doğru hâlde yazın',
 
-  'Show the gender (Alt+G)': 'Cinsiyeti göster (Alt+G)',
+  'Show the gender ({})': 'Cinsiyeti göster ({1})',
 
   'Show the gender': 'Cinsiyeti göster',
 

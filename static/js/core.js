@@ -29,6 +29,53 @@ export const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
 };
 
+// ---------- Mac ----------
+// On a Mac the app runs in Safari's engine (WKWebView, through pywebview; see launch_mac.py): shortcuts use ⌘ and ⌥
+// (Option) instead of Ctrl and Alt, window.open does nothing, and going to a PDF's address shows it in place of the
+// app. These helpers keep the differences in one place.
+export const isMac = /Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+/** Ctrl on Windows, ⌘ on a Mac: use for every Ctrl/⌘ shortcut. */
+export const modKey = e => e.ctrlKey || e.metaKey;
+/** How that key is written in hints, e.g. `<kbd>${modLabel}</kbd>+<kbd>Z</kbd>`. */
+export const modLabel = isMac ? '⌘' : 'Ctrl';
+/** An Alt shortcut as written in hints: "Alt+H" / "Alt+Shift+A", on a Mac "⌥H" / "⇧⌥A". */
+export const altCombo = (key, shift = false) => isMac ? `${shift ? '⇧' : ''}⌥${key}` : `Alt+${shift ? 'Shift+' : ''}${key}`;
+
+/** Save a file the server sends as a download (Anki deck, PDFs, backups). A download link works in Edge and in the
+ *  Mac window alike; setting location.href would show a PDF in place of the app on a Mac, with no way back. */
+export function download(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';  // keep the server's file name
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+/** Open a web page in the learner's own browser. The Mac window ignores window.open, so there launch_mac.py does it. */
+export function openExternal(url) {
+  const mac = window.pywebview?.api?.open_url;
+  if (mac) mac(url);
+  else window.open(url, '_blank', 'noopener');
+}
+
+/** Copy text to the clipboard. Falls back to the older way where the Clipboard API is missing or refuses (it can in
+ *  the Mac window). Returns false if neither worked. */
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* try the older way */ }
+  const back = document.activeElement;
+  const ta = Object.assign(document.createElement('textarea'), { value: text });
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
+  ta.remove();
+  back?.focus?.();
+  return ok;
+}
+
 // ---------- icons (Lucide-style line icons) ----------
 const ICONS = {
   today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',

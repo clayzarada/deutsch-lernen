@@ -23,8 +23,10 @@ def add(z, src, arc, executable=False):
     # Unix permissions so the installer stays double-clickable after unzipping on the Mac.
     info.external_attr = ((0o755 if executable else 0o644) | 0o100000) << 16
     info.create_system = 3
-    with open(src, "rb") as f:
-        z.writestr(info, f.read())
+    data = src.read_bytes()
+    if executable:  # a Windows checkout has CRLF line ends, and "#!/bin/bash<CR>" doesn't run on a Mac
+        data = data.replace(b"\r\n", b"\n")
+    z.writestr(info, data)
 
 
 def add_tree(z, folder, arc_prefix):

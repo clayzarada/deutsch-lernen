@@ -1,5 +1,5 @@
 // Gemini Notebook bridge: send a chapter to Gemini Notebook, give it good prompts, and import what it makes.
-import { $, $$, S, api, esc, icon, busy, toast, loadBooks, chapterOptions, findChapter, show } from './core.js';
+import { $, $$, S, api, esc, icon, busy, toast, loadBooks, chapterOptions, findChapter, show, download, copyText } from './core.js';
 
 const KIND_HELP = {
   cards: 'Paste a table or list of words, or Gemini Notebook\'s flashcards. Tables (German | meaning) are imported as-is; anything else is tidied into cards by Claude.',
@@ -57,13 +57,13 @@ function updateKind() {
 $('#nb-chapter').addEventListener('change', renderPrompts);
 $$('input[name=nb-kind]').forEach(r => r.addEventListener('change', updateKind));
 $('#nb-close').addEventListener('click', () => $('#nb-dialog').close());
-$('#nb-pdf').addEventListener('click', () => { window.location.href = `/api/chapters/${$('#nb-chapter').value}/pdf`; });
+$('#nb-pdf').addEventListener('click', () => download(`/api/chapters/${$('#nb-chapter').value}/pdf`));
 $('#nb-file').addEventListener('change', e => { $('#nb-file-name').textContent = e.target.files[0]?.name || 'Or choose a file'; });
 
 $('#nb-prompts').addEventListener('click', async e => {
   const b = e.target.closest('[data-copy]');
   if (!b) return;
-  await navigator.clipboard.writeText(JSON.parse($('#nb-prompts').dataset.texts)[+b.dataset.copy]);
+  if (!await copyText(JSON.parse($('#nb-prompts').dataset.texts)[+b.dataset.copy])) return toast("Couldn't copy. Select the text and copy it yourself.", 'error');
   b.innerHTML = icon('check') + 'Copied';
   setTimeout(() => { b.innerHTML = icon('page') + 'Copy'; }, 1800);
 });

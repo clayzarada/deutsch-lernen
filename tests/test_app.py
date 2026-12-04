@@ -155,6 +155,7 @@ def test_update_picks_the_right_download(monkeypatch):
     monkeypatch.setattr(update, "_fetch", lambda: {"tag": "v99.0.0", "name": "", "notes": "", "published": "", "url": "",
                                                    "assets": {update.WINDOWS_ASSET: "w", update.MAC_ASSET: "m"}})
     monkeypatch.setattr(update.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(update, "mac_can_replace", lambda: True)
     for platform, kind in (("win32", "windows"), ("darwin", "mac"), ("linux", "manual")):
         monkeypatch.setattr(update.sys, "platform", platform)
         s = update.status(force=True)
@@ -167,6 +168,10 @@ def test_update_picks_the_right_download(monkeypatch):
 
 def test_mac_update_helper_restores_the_old_app_on_failure():
     from app import update
-    sh = update.MAC_HELPER.format(pid=1, app="/Applications/Deutsch lernen.app", new="/n/Deutsch lernen.app", log="/l", work="/w")
-    assert 'mv "/Applications/Deutsch lernen.app.old" "/Applications/Deutsch lernen.app"' in sh
-    assert sh.rstrip().endswith('rm -rf "/w"')
+    sh = update.MAC_HELPER.format(pid=1)
+    assert 'mv "$DL_APP.old" "$DL_APP"' in sh
+    assert sh.rstrip().endswith('rm -rf "$DL_WORK"')
+    # The old app is only deleted after it was moved aside: if that move fails, it must stay untouched.
+    lines = [line.strip() for line in sh.splitlines()]
+    assert lines.index('rm -rf "$DL_APP"; mv "$DL_APP.old" "$DL_APP"') > lines.index('if mv "$DL_APP" "$DL_APP.old"; then')
+    assert lines.index('rm -rf "$DL_APP"; mv "$DL_APP.old" "$DL_APP"') > lines.index('if ditto "$DL_NEW" "$DL_APP"; then')

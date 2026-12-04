@@ -1,7 +1,7 @@
 // Grammar courses: Declensions (a journey across "planets") and Verbs (Alexander's march across a map), each with a
 // lesson, charts, a drill, a reading, flashcards and a checkpoint per stage, plus free practice (smart drill, sprints,
 // tables). Both run on this one page: COURSES says what differs, the server's course kit (app/coursekit.py) does the rest.
-import { $, $$, S, api, esc, icon, store, toast, busy, registerView, refreshNav, isActive, show } from './core.js';
+import { $, $$, S, api, esc, icon, store, toast, busy, registerView, refreshNav, isActive, show, altCombo } from './core.js';
 import { ALEXMAP } from './alexmap.js';
 import { aiTag } from './aitag.js';
 
@@ -154,7 +154,7 @@ const GENDER_LETTER = { m: ['M', 'der', 'masculine'], f: ['F', 'die', 'feminine'
 function genderHint(q) {
   if (!q.gender || ['gender', 'plural', 'ngender', 'nplural', 'numbers'].includes(q.family)) return '';
   const [letter, tone, word] = GENDER_LETTER[q.gender];
-  return `<button class="dc-ghint g-${tone}" data-ghint title="Show the gender (Alt+G)" aria-label="Show the gender">
+  return `<button class="dc-ghint g-${tone}" data-ghint title="Show the gender (${altCombo('G')})" aria-label="Show the gender">
     <span class="q">?</span><span class="a">${letter}</span><span class="a full">${word}</span></button>`;
 }
 

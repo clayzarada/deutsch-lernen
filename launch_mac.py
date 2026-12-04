@@ -6,6 +6,7 @@ The app runs its local server and shows it in a native window; closing the windo
 """
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -37,6 +38,24 @@ def free_port(start=8777):
     raise SystemExit("No free local port for the app.")
 
 
+class MacBridge:
+    """Called from the page as window.pywebview.api.<name> (see openExternal in static/js/core.js). The Mac window
+    ignores window.open, so links the page opens itself (checkout, plan resources) come here."""
+
+    def open_url(self, url):
+        if isinstance(url, str) and url.startswith(("https://", "http://")):
+            webbrowser.open(url)
+
+
+def system_is_dark():
+    """macOS set to Dark appearance: the window starts dark too, so it doesn't flash white before the page draws."""
+    try:
+        r = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True, text=True, timeout=2)
+        return r.stdout.strip() == "Dark"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def main():
     print(f"--- starting {time.strftime('%Y-%m-%d %H:%M:%S')}")
     import uvicorn
@@ -61,7 +80,8 @@ def main():
     if webview:
         webview.settings["ALLOW_DOWNLOADS"] = True  # Anki export and "PDF with my answers"
         webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True  # videos and resources open in Safari/Chrome
-        webview.create_window("Deutsch lernen", url, width=1440, height=920, min_size=(900, 600))
+        webview.create_window("Deutsch lernen", url, width=1440, height=920, min_size=(900, 600), js_api=MacBridge(),
+                              background_color="#141312" if system_is_dark() else "#f5f3ef")  # --bg in style.css
         webview.start(private_mode=False, storage_path=str(SUPPORT / "window"))
         server.should_exit = True
         thread.join(timeout=3)
