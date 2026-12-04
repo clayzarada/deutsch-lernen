@@ -114,8 +114,18 @@ function skillCard(s) {
       <i class="lv-meter"><i style="width:${b.pct}%"></i></i><small>${b.pct}%</small></div>`).join('')}</div>`;
   }
   return `<div class="panel lv-skill"><div class="lv-skill-head"><h3>${SKILL_NAME[s.skill]}</h3>${levelChip(s)}</div>
-    <p class="small">${esc(why(s))}</p><p class="muted small">${esc(moveUp(s))}</p>${extra}</div>`;
+    <p class="small">${esc(why(s))}</p><p class="muted small">${esc(moveUp(s))}</p>${extra}${goButtons(s.skill)}</div>`;
 }
+
+// Every skill card ends with where to work on it, so the advice is one click from being followed.
+const GO = {
+  vocab: [['cards', 'cards', 'Review flashcards'], ['reading', 'reader', 'Read a text']],
+  grammar: [['decl', 'rocket', 'Practice declensions'], ['verbs', 'spear', 'Practice verbs']],
+  writing: [['writing', 'edit', 'Write a text']],
+  reading: [['reading', 'reader', 'Open the reading room']],
+};
+const goButtons = skill => GO[skill] ? `<p class="row wrap lv-go">${GO[skill].map(([view, ic, label]) =>
+  `<button type="button" class="ghost small" data-go="${view}">${icon(ic)}<span>${label}</span></button>`).join('')}</p>` : '';
 
 function caseBars(cases) {
   if (!cases?.some(c => c.n)) return '<p class="muted small">Accuracy per case appears once you practice declensions.</p>';
@@ -161,7 +171,8 @@ function weekPanel(w) {
     <p class="lv-week-text">${weekGoalText(w)}</p>
     ${weekDots(w)}
     <p class="muted small">${w.met ? 'Goal reached for this week. Anything more is a bonus.' : 'Rest days are part of learning. Missing a day never resets anything.'}</p>
-    <p class="small"><a href="#" data-go="settings">Change the weekly goal in Settings</a></p></div>`;
+    <label class="lv-goal-pick small"><select data-week-goal aria-label="Weekly goal">${[3, 4, 5, 6, 7].map(n =>
+      `<option value="${n}" ${n === w.target ? 'selected' : ''}>${`${n} days a week`}</option>`).join('')}</select></label></div>`;
 }
 
 // ---------- the monthly level check ----------
@@ -301,9 +312,12 @@ document.addEventListener('viewchange', e => {
   if (e.detail === 'today') homeSummary();
   if (e.detail === 'settings' && $('#s-week-goal')) $('#s-week-goal').value = String(S.settings?.week_goal || 5);
 });
-$('#s-week-goal')?.addEventListener('change', async e => {
+// Settings and the Progress page's own picker both save the weekly goal at once.
+document.addEventListener('change', async e => {
+  if (!e.target.matches('#s-week-goal, [data-week-goal]')) return;
   try {
     S.settings = await api('/settings', { method: 'PUT', body: { week_goal: e.target.value } });
     refreshNav();
+    if (e.target.matches('[data-week-goal]')) { toast(`Weekly goal: ${e.target.value} days`); loadProgress().catch(() => {}); }
   } catch (err) { toast(err.message, 'error'); }
 });

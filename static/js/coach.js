@@ -28,7 +28,7 @@ function renderProgress(p) {
     ${miniBars('Minutes', p.weeks, w => w.minutes, v => v + ' min')}
     ${miniBars('Accuracy', p.weeks, w => w.accuracy, v => v + '%')}
     ${miniBars('Cards reviewed', p.weeks, w => w.cards, v => v)}
-    ${miniBars('Study days', p.weeks, w => w.days, v => v + ' of 7')}
+    ${miniBars('Study days', p.weeks, w => w.days, v => `${v} of ${+S.settings.week_goal || 5} days`)}
   </div>
   <p class="muted small pg-foot">${icon('calendar')}<span>${weekGoalText({ days: p.weeks[p.weeks.length - 1]?.days || 0, target: +S.settings.week_goal || 5 })}</span> &nbsp;·&nbsp;${icon('rocket')}Declensions: ${j.planets_done} of ${j.planets_total} planets, now on ${esc(j.title)} &nbsp;·&nbsp; bars show the last 8 weeks</p>`;
 }
