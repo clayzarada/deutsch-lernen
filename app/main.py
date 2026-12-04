@@ -16,6 +16,7 @@ from . import (account, ai, cloud, dataexport, surveys, anki, ankiimport, backup
                update, usage, verbs, wordorder, wordtrain, writing)
 from .verbcourse import VERBS_COURSE
 from . import mistakereview
+from . import quickadd
 from . import cardsort
 from .version import AUTHOR, BUILD_NAME, COPYRIGHT, OWNER, VERSION, WEBSITE
 from .i18n import localize
@@ -793,6 +794,7 @@ def review_queue(chapter_id: int | None = None, book_id: int | None = None, extr
 
 
 app.include_router(cardsort.router)  # sorting new cards: /api/cards/triage, /api/cards/triage-undo, suspending
+app.include_router(quickadd.router)  # quick add from any page: /api/cards/quickfill, /api/cards/duplicates
 
 
 SCHEDULE_COLS = ("ease", "interval", "reps", "lapses", "due", "stability", "difficulty")  # what a grade changes

@@ -20,6 +20,7 @@ import './settings.js';
 import './trust.js';
 import './course.js';
 import './readingroom.js';
+import './quickadd.js';  // Ctrl/Cmd+K: a new flashcard from any page
 import { startWelcome } from './welcome.js';
 import './update.js';
 
