@@ -1106,11 +1106,12 @@ def list_mistakes(status: str = "open", topic: str | None = None):
     if topic is not None:
         sql += " AND topic=?"
         args.append(topic)
-    mistakelink.auto_learn()
+    good = mistakelink.good_dates()
+    mistakelink.auto_learn(good=good)
     mistakes = db.q(sql + " ORDER BY times DESC, last_seen DESC", args)
     for m in mistakes:
+        m["drill_days"] = mistakelink.progress(m, good)
         m["skills"] = json.loads(m["skills"]) if m["skills"] else None
-        m["drill_days"] = mistakelink.progress({**m, "skills": json.dumps(m["skills"]) if m["skills"] else None})
     topics = db.q("SELECT topic, COUNT(*) AS n, SUM(times) AS times FROM mistakes WHERE status=? "
                   "GROUP BY topic ORDER BY n DESC, topic", (status,))
     counts = {r["status"]: r["n"] for r in db.q("SELECT status, COUNT(*) AS n FROM mistakes GROUP BY status")}
@@ -1226,6 +1227,38 @@ def mistakes_to_cards(body: dict):
                      db.now()))
         db.ex("UPDATE mistakes SET card_id=? WHERE id=?", (cid, m["id"]))
     return {"added": len(rows), "skipped": len(ids) - len(rows)}
+
+
+def _card_from_mistake(item, book_id=None):
+    """One flashcard for one wrong answer, made right where it was marked (a practice set, a marked text). It uses
+    and links the answer's Mistake Book entry when there is one, so a mistake never gets two cards."""
+    wrong, correct = (item.get("wrong") or "").strip(), (item.get("correct") or "").strip()
+    question = (item.get("question") or "").strip()
+    m = db.q1("SELECT * FROM mistakes WHERE lower(wrong)=lower(?) AND lower(correct)=lower(?) AND COALESCE(question,'')=? "
+              "ORDER BY status='open' DESC, id DESC LIMIT 1", (wrong, correct, question))
+    if m and m["card_id"] and db.q1("SELECT id FROM cards WHERE id=?", (m["card_id"],)):
+        return {"added": 0, "card_id": m["card_id"]}
+    src = m or {"question": question, "wrong": wrong, "correct": correct, "full_correct": item.get("full_correct") or "",
+                "explanation": item.get("explanation") or "", "topic": item.get("topic") or "", "book_id": book_id}
+    cid = db.ex("INSERT INTO cards(book_id, type, front, back, extra, tags, created_at) VALUES(?,'fix',?,?,?,?,?)",
+                (src["book_id"], *_mistake_card(src), json.dumps([src["topic"], "mistake-book"], ensure_ascii=False),
+                 db.now()))
+    if m:
+        db.ex("UPDATE mistakes SET card_id=? WHERE id=?", (cid, m["id"]))
+    return {"added": 1, "card_id": cid}
+
+
+@app.post("/api/exercises/{exercise_id}/card")
+def exercise_card(exercise_id: int):
+    """A wrong practice answer straight into a flashcard."""
+    e = db.q1("SELECT e.*, s.book_id FROM exercises e JOIN exercise_sets s ON s.id = e.set_id WHERE e.id=?", (exercise_id,))
+    if not e:
+        raise HTTPException(404, "That exercise doesn't exist any more.")
+    if e["correct"] != 0 or not (e["user_answer"] or "").strip():
+        raise db.UserError("Only a wrong answer can become a flashcard here.")
+    return _card_from_mistake({**_exercise_question(e), "topic": e["topic"], "wrong": e["user_answer"],
+                               "correct": e["answer"].split("|")[0].strip(), "explanation": e["feedback"]},
+                              e["book_id"])
 
 
 @app.post("/api/mistakes/drill")
@@ -1526,6 +1559,18 @@ def writing_get(wid: int):
 @app.post("/api/writing/check")
 def writing_check(body: dict):
     return writing.grade(body)
+
+
+@app.post("/api/writing/{wid}/cards")
+def writing_cards(wid: int, body: dict | None = None):
+    """One correction of a marked text (body: {"index": n}) or all of them, as flashcards."""
+    index = (body or {}).get("index")
+    items = writing.correction_items(wid, None if index is None else int(index))
+    if not items:
+        raise db.UserError("There is no such correction.")
+    made = [_card_from_mistake(i) for i in items]
+    return {"added": sum(r["added"] for r in made), "skipped": sum(1 for r in made if not r["added"]),
+            "card_ids": [r["card_id"] for r in made]}
 
 
 @app.post("/api/writing/task")

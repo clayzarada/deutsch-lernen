@@ -1,0 +1,47 @@
+/* Practice area and flashcards: doing things right where you are (cards from wrong answers, editing a card
+   while reviewing it, re-checking one mistake), and the long card list drawn a page at a time. */
+
+/* Flashcard review: tools under the card, and the card editor in place of the card */
+.rv-tools { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.rv-tools .icon { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
+.rv-tools kbd { margin-left: 4px; }
+.flash.rv-editing { text-align: left; justify-content: flex-start; gap: 10px; padding: 26px 28px 22px; }
+.flash.rv-editing .flash-type { text-align: center; margin-bottom: 4px; }
+.flash.rv-editing label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-weight: 550; }
+.flash.rv-editing textarea { width: 100%; font-size: 15px; color: var(--text); font-weight: 400; resize: vertical; }
+.flash.rv-editing .e-front { font-size: 17px; font-weight: 600; }
+.rv-edit-row { align-items: center; gap: 8px; margin-top: 4px; }
+
+/* Browse: the rest of a long list */
+.cb-more { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 0 4px; }
+.cb-more:empty { display: none; }
+.card-row.editing .row { align-items: center; gap: 8px; }
+
+/* A wrong practice answer, or a writing correction, straight into a flashcard */
+.fb-card, .wc-card { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 3px 0; font-size: 13px; }
+.fb-card .icon, .wc-card .icon { width: 14px; height: 14px; }
+.fb-card.done, .wc-card.done { color: var(--ok); font-weight: 550; }
+.wc-card { margin: 0 0 0 10px; vertical-align: 1px; }
+.w-cards-all { margin: -4px 0 14px; }
+.w-cards-all .icon { width: 14px; height: 14px; }
+
+/* Practice: carry on with an unfinished set */
+.p-continue { margin: -6px 0 26px; }
+.p-continue button { max-width: 100%; }
+.p-continue button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Mistake Book: counts never squeezed into a column; per-mistake actions */
+.mk-counts { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+.mk-foot > p { flex: 1 1 220px; }
+.mk-acts { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.mk-acts .link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; font-size: 12.5px; }
+.mk-acts .link-btn .icon { width: 13px; height: 13px; }
+.mk-tags { max-width: 38%; }
+.mk-tags .chip { white-space: normal; text-align: right; }
+
+/* About 1024 px wide: a narrower side column, so the main column (questions, answers) keeps room to breathe */
+@media (min-width: 861px) and (max-width: 1180px) {
+  #view-practice .split, #view-writing .split, #view-listening .split, #view-mistakes .split { grid-template-columns: 240px minmax(0, 1fr); }
+}
+.rc-done p:last-child { margin-bottom: 0; }

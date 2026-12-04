@@ -113,6 +113,20 @@ async function check(btn) {
   });
 }
 
+// One correction (or all of them) straight into flashcards, without going through the Mistake Book.
+function cardsFrom(btn) {
+  const all = btn.dataset.wcard === 'all';
+  return busy(btn, 'Making...', async () => {
+    const r = await api(`/writing/${W.piece.id}/cards`, { method: 'POST', body: all ? {} : { index: +btn.dataset.wcard } });
+    const made = `<span class="wc-card done">${icon('check')}<span>${r.added ? 'Card made' : 'Already a card'}</span></span>`;
+    if (all) {
+      $$('#w-main [data-wcard]').forEach(b => { b.outerHTML = made; });
+      toast(r.added ? `Made ${r.added} flashcard${r.added === 1 ? '' : 's'}${r.skipped ? ` (${r.skipped} already had one)` : ''}` : 'These already have flashcards');
+    } else btn.outerHTML = made;
+    if (r.added) refreshNav();
+  });
+}
+
 // The learner's text with each correction marked, in order of appearance.
 function markedText(text, corrections) {
   const spans = [];
@@ -145,7 +159,9 @@ function renderResult() {
       <h3>Your text <span class="muted small">${p.words} words · click a marked part to see why</span></h3>
       <div class="w-text-out">${markedText(p.text, r.corrections)}</div>
       ${r.corrections.length ? `<ol class="w-corr">${r.corrections.map((c, i) => `<li data-corr-item="${i}"><span class="wrong">${esc(c.original)}</span>${icon('right')}<span class="right">${esc(c.corrected)}</span>
-        <small>${esc(c.explanation)}${c.topic ? ` · <i>${esc(c.topic)}</i>` : ''}</small></li>`).join('')}</ol>` : '<p class="muted">No mistakes found. Sehr gut!</p>'}
+        <button type="button" class="link-btn wc-card" data-wcard="${i}" title="Make a flashcard: the sentence with the mistake on the front, the correction on the back">${icon('cards')}<span>Card</span></button>
+        <small>${esc(c.explanation)}${c.topic ? ` · <i>${esc(c.topic)}</i>` : ''}</small></li>`).join('')}</ol>
+        ${r.corrections.length > 1 ? `<p class="w-cards-all"><button type="button" class="ghost small" data-wcard="all">${icon('cards')}<span>Make flashcards from all ${r.corrections.length} corrections</span></button></p>` : ''}` : '<p class="muted">No mistakes found. Sehr gut!</p>'}
       ${r.tips?.length ? `<div class="ls-tip">${icon('sparkles')}<div><b>Next time</b><ul>${r.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>` : ''}
       <details class="w-improved"><summary>Improved version</summary><p>${esc(r.improved).replace(/\n/g, '<br>')}</p></details>
       <div class="row dj-end-row"><button id="w-again">${icon('edit')}Write this task again</button>
@@ -156,6 +172,8 @@ function renderResult() {
 $('#w-main').addEventListener('click', async e => {
   const t = e.target;
   if (t.closest('#w-check')) return check(t.closest('#w-check'));
+  const card = t.closest('[data-wcard]');
+  if (card) return cardsFrom(card);
   const mark = t.closest('[data-corr]');
   if (mark) {
     const li = $(`[data-corr-item="${mark.dataset.corr}"]`);

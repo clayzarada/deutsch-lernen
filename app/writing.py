@@ -113,17 +113,26 @@ def grade(body):
                 (db.now(), db.today(), task.get("task_id"), task.get("title") or "My own topic", task.get("kind"), level,
                  json.dumps(task, ensure_ascii=False), text, words, int(body.get("seconds") or 0), result["overall"],
                  json.dumps(result, ensure_ascii=False)))
-    items = []
-    for c in corrections:
-        if c.get("category") == "style":
-            continue
-        sentence = _sentence_with(text, c["original"])
-        items.append({"topic": c.get("topic", ""), "wrong": c["original"], "correct": c["corrected"],
-                      "explanation": c.get("explanation", ""), "context": f"Writing: {task.get('title') or 'own topic'}",
-                      "question": f"Correct the mistake in this sentence:\n\n{sentence}" if sentence else "",
-                      "full_correct": sentence.replace(c["original"], c["corrected"], 1) if sentence else ""})
+    items = [_mistake_item(task.get("title"), text, c) for c in corrections if c.get("category") != "style"]
     db.add_mistakes("writing", items)
     return get(wid) | {"new_mistakes": len(items)}
+
+
+def _mistake_item(title, text, c):
+    """A correction as a Mistake Book entry: the sentence it is in, with the mistake to correct."""
+    sentence = _sentence_with(text, c["original"])
+    return {"topic": c.get("topic", ""), "wrong": c["original"], "correct": c["corrected"],
+            "explanation": c.get("explanation", ""), "context": f"Writing: {title or 'own topic'}",
+            "question": f"Correct the mistake in this sentence:\n\n{sentence}" if sentence else "",
+            "full_correct": sentence.replace(c["original"], c["corrected"], 1) if sentence else ""}
+
+
+def correction_items(wid, index=None):
+    """The corrections of a marked text (or just one of them) as Mistake Book entries, for making flashcards."""
+    w = get(wid)
+    corrections = w["result"].get("corrections") or []
+    picked = corrections if index is None else corrections[index:index + 1] if 0 <= index < len(corrections) else []
+    return [_mistake_item(w["title"], w["text"], c) for c in picked]
 
 
 def get(wid):

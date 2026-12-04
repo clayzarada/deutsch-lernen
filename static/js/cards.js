@@ -30,7 +30,7 @@ $$('[data-tab]').forEach(b => b.addEventListener('click', () => cardTab(b.datase
 // ---------- review ----------
 // Normal mode follows the spaced-repetition schedule. "Practice" mode shows any cards now and
 // doesn't change when they come back.
-const R = { queue: [], counts: null, scope: null, ahead: false, extraNew: 0, revealed: false, typed: '', shownAt: 0, done: 0, undo: null };
+const R = { queue: [], counts: null, scope: null, ahead: false, extraNew: 0, revealed: false, typed: '', shownAt: 0, done: 0, undo: null, editing: false };
 const TRICKY = 4; // missed this many times: the card probably needs rewording
 
 // "in 25 min", "in 13 h", "tomorrow 9:58 PM", "in 3 days"
@@ -55,7 +55,7 @@ async function loadReview() {
   $('#rv-scope').innerHTML = chapterOptions(S.reviewScope || '', { all: true });
   const params = { ...scopeParams(S.reviewScope || ''), extra_new: R.extraNew || '', ahead: R.ahead || '' };
   const r = await api('/review/queue?' + queryString(params));
-  Object.assign(R, { queue: r.cards, counts: r.counts, scope: r.scope, revealed: false, typed: '', done: 0, undo: null });
+  Object.assign(R, { queue: r.cards, counts: r.counts, scope: r.scope, revealed: false, typed: '', done: 0, undo: null, editing: false });
   loadStats();
   if (R.ahead) R.queue.sort(() => Math.random() - 0.5);
   renderReview();
@@ -82,8 +82,8 @@ function emptyReview() {
   let title, text = '', buttons = '';
   if (!s.total) {
     title = 'No cards here yet';
-    text = 'Make some under <b>Browse &amp; create</b> (pick a chapter and press Generate), or turn words into cards from the Reader.';
-    buttons = '<button data-goto="browse">Make cards</button>';
+    text = '<p>Add a ready-made deck (no book or AI needed), make cards from a chapter under Browse &amp; create, or turn words into cards in the Reader.</p>';
+    buttons = '<button data-goto="library">Ready-made decks</button><button class="ghost" data-goto="browse">Make cards</button>';
   } else {
     title = R.done ? `Session complete: ${R.done} card${R.done === 1 ? '' : 's'} reviewed` : 'All caught up for now';
     const parts = [];
@@ -111,13 +111,14 @@ function renderReview() {
     box.innerHTML = emptyReview();
     $('[data-more]', box)?.addEventListener('click', () => { R.extraNew += 10; loadReview(); });
     $('[data-ahead]', box)?.addEventListener('click', () => { R.ahead = true; loadReview(); });
-    $('[data-goto]', box)?.addEventListener('click', () => cardTab('browse'));
+    $$('[data-goto]', box).forEach(b => b.addEventListener('click', () => cardTab(b.dataset.goto)));
     if (R.undo) box.insertAdjacentHTML('beforeend', undoHtml());
     $('#rv-undo')?.addEventListener('click', undoGrade);
     if (R.done) loadStats();
     return;
   }
   if (!R.revealed) R.shownAt = Date.now();
+  if (R.editing) return renderEditCard(c, box);
   const left = R.queue.length;
   // Typed answers may use ae, oe, ue and ss for ä, ö, ü and ß.
   const norm = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
@@ -135,12 +136,15 @@ function renderReview() {
       ${R.revealed ? `<div class="flash-answer"><div class="flash-back">${esc(c.back)}</div>
         ${c.extra ? `<div class="flash-extra">${esc(c.extra)}</div>` : ''}
         ${R.typed ? `<div class="typed ${typedOk ? 'ok' : 'bad'}">${icon(typedOk ? 'check' : 'x')}You typed: ${esc(R.typed)}</div>` : ''}</div>`
-      : '<input id="typed" placeholder="Type your answer (optional), then Enter" autocomplete="off" spellcheck="false">'}
+      : `<input id="typed" placeholder="Type your answer (optional), then Enter" autocomplete="off" spellcheck="false" value="${esc(R.typed)}">`}
     </div>
     <div class="flash-actions ${R.ahead ? 'two' : ''}">${R.revealed
       ? grades.map(([l, g, sub]) => `<button class="grade grade-${g}" data-grade="${g}"><b>${l}</b><small>${sub}</small></button>`).join('')
-      : `<button id="reveal" class="reveal">Show answer</button>`}</div>${R.undo ? undoHtml() : ''}`;
+      : `<button id="reveal" class="reveal">Show answer</button>`}</div>
+    <p class="center rv-undo rv-tools">${R.undo ? `<button class="link-btn" id="rv-undo">${icon('undo')}Undo last grade <kbd>Ctrl</kbd>+<kbd>Z</kbd></button>` : ''}
+      <button class="link-btn" id="rv-edit" title="Fix a typo, reword it or add a hint, without leaving the review">${icon('edit')}Edit this card ${R.revealed ? '<kbd>E</kbd>' : '<kbd>Alt</kbd>+<kbd>E</kbd>'}</button></p>`;
   $('#rv-undo')?.addEventListener('click', undoGrade);
+  $('#rv-edit')?.addEventListener('click', editCard);
   $('#reveal')?.addEventListener('click', reveal);
   $('#rv-hint')?.addEventListener('pointerdown', e => e.preventDefault()); // keep the cursor in the answer box
   $('#rv-hint')?.addEventListener('click', toggleHint);
@@ -161,6 +165,44 @@ function frontHtml(c) {
 }
 
 function reveal() { R.revealed = true; renderReview(); }
+
+// Edit the card being reviewed right where it is (E). Saving keeps your place: the same card, still to be graded.
+function editCard() {
+  if (!R.queue.length || R.editing) return;
+  R.typed = R.typed || $('#typed')?.value.trim() || '';
+  R.editing = true;
+  renderReview();
+}
+
+function renderEditCard(c, box) {
+  box.innerHTML = `<div class="flash rv-editing"><div class="flash-type">Edit card</div>
+      <label class="small muted">Front<textarea rows="2" class="e-front" lang="de">${esc(c.front)}</textarea></label>
+      <label class="small muted">Back<textarea rows="2" class="e-back">${esc(c.back)}</textarea></label>
+      <label class="small muted">Extra (example, note or hint)<textarea rows="2" class="e-extra">${esc(c.extra || '')}</textarea></label>
+      <div class="row rv-edit-row"><span class="grow muted small"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves · <kbd>Esc</kbd> cancels</span>
+        <button class="ghost" data-ecancel>Cancel</button><button data-esave>${icon('check')}Save</button></div></div>`;
+  const front = $('.e-front', box);
+  front.focus();
+  front.setSelectionRange(front.value.length, front.value.length);
+  const done = () => { R.editing = false; renderReview(); };
+  const save = async () => {
+    const body = { front: $('.e-front', box).value.trim(), back: $('.e-back', box).value.trim(), extra: $('.e-extra', box).value.trim(), type: c.type };
+    if (!body.front || !body.back) return toast('Fill in the front and back first', 'error');
+    try {
+      await api(`/cards/${c.id}`, { method: 'PUT', body });
+      Object.assign(c, { front: body.front, back: body.back, extra: body.extra });
+      toast('Card saved');
+      done();
+      if (!R.revealed) $('#typed')?.focus();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  $('[data-esave]', box).addEventListener('click', save);
+  $('[data-ecancel]', box).addEventListener('click', done);
+  $('.rv-editing', box).addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+  });
+}
 
 // The grammar point a card practices, from its tags (e.g. "Possessives in the dative"), hidden until asked for.
 const NOT_HINTS = new Set(['ai', 'mistake-book', 'grammar', 'declension', 'verbs', 'vocab', 'vocabulary']);
@@ -241,13 +283,15 @@ async function loadStats() {
 }
 
 document.addEventListener('keydown', e => {
-  if (S.view !== 'cards' || S.cardTab !== 'review') return;
+  if (S.view !== 'cards' || S.cardTab !== 'review' || R.editing) return;
   if (modKey(e) && !e.shiftKey && e.key.toLowerCase() === 'z' && R.undo && !(e.target.closest('input, textarea') && e.target.value)) {
     e.preventDefault();
     return undoGrade();
   }
   if (e.altKey && e.code === 'KeyH' && !R.revealed) { e.preventDefault(); return toggleHint(); }
+  if (e.altKey && e.code === 'KeyE' && R.queue.length) { e.preventDefault(); return editCard(); }
   if (e.target.closest('input, textarea, select')) return;
+  if (e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey && R.queue.length) { e.preventDefault(); return editCard(); }
   if (e.key === ' ') {
     e.preventDefault(); // stop Space from also pressing a focused button
     if (!R.revealed && R.queue.length) reveal();
@@ -430,12 +474,34 @@ async function loadCardList(justAdded = 0) {
       ${counts.new ? `<button class="ghost" data-sort title="Front only: mark the ones you already know, keep the rest">${icon('check')}Sort new cards</button>` : ''}
       <button class="ghost" data-practice>${icon('cards')}Practice all</button></div>`;
   const filterNote = tricky ? `<p class="pill-note filter-note">${icon('target')}Showing only tricky cards: ones you've missed ${TRICKY} or more times. Rewording them or adding a hint usually helps more than repeating them.<button class="link-btn" data-clear-filter>Show all cards</button></p>` : '';
-  $('#cb-list').innerHTML = cards.length ? filterNote + bar + `<div class="card-list">${cards.map(cardRow).join('')}</div>`
-    : tricky ? filterNote + emptyState('check', 'No tricky cards', '') : emptyState('cards', 'No cards here yet', 'Pick a chapter above and press <b>Generate cards</b>, or add one by hand.');
+  $('#cb-list').innerHTML = cards.length ? filterNote + bar + '<div class="card-list"></div><div class="cb-more"></div>'
+    : tricky ? filterNote + emptyState('check', 'No tricky cards', '') : S.books.length ? emptyState('cards', 'No cards here yet', 'Pick a chapter above and press <b>Generate cards</b>, or add one by hand.')
+      : emptyState('cards', 'No cards here yet', 'Add one by hand above, or take a ready-made deck: no book or AI needed.') + '<p class="center"><button data-lib-go>Ready-made decks</button></p>';
+  $('[data-lib-go]', $('#cb-list'))?.addEventListener('click', () => cardTab('library'));
+  B.shown = 0;
+  if (cards.length) moreRows();
   $('[data-clear-filter]', $('#cb-list'))?.addEventListener('click', () => { S.cardFilter = null; loadCardList(); });
   $('[data-review]', $('#cb-list'))?.addEventListener('click', () => startReview(scope));
   $('[data-practice]', $('#cb-list'))?.addEventListener('click', () => startReview(scope, { ahead: true }));
   $('[data-sort]', $('#cb-list'))?.addEventListener('click', () => startSort(scope));
+}
+
+// Thousands of cards: rows are drawn a page at a time, the next page when you scroll near the end of the list.
+const PAGE = 120;
+const B = { shown: 0, observer: null };
+function moreRows() {
+  const list = $('#cb-list .card-list'), more = $('#cb-list .cb-more');
+  if (!list) return;
+  const next = S.cardList.slice(B.shown, B.shown + PAGE);
+  list.insertAdjacentHTML('beforeend', next.map(cardRow).join(''));
+  B.shown += next.length;
+  const left = S.cardList.length - B.shown;
+  more.innerHTML = left > 0 ? `<button class="ghost small" data-more-cards>Show ${Math.min(left, PAGE)} more</button><span class="muted small">${B.shown} of ${S.cardList.length} shown</span>` : '';
+  B.observer?.disconnect();
+  if (left > 0 && 'IntersectionObserver' in window) {
+    B.observer = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) moreRows(); }, { rootMargin: '600px' });
+    B.observer.observe(more);
+  }
 }
 
 function cardRow(c) {
@@ -461,26 +527,57 @@ $('#cb-list').addEventListener('click', async e => {
     if (e.target.closest('[data-del]')) {
       if (!await confirmDialog('Delete this card?', card.front, { ok: 'Delete', danger: true })) return;
       await api(`/cards/${id}`, { method: 'DELETE' });
+      S.cardList = S.cardList.filter(c => c.id !== id);
+      B.shown--;
       row.remove();
+      refreshNav();
     } else if (e.target.closest('[data-suspend], [data-unsuspend]')) {
-      await api(`/cards/${id}/suspend`, { method: 'PUT', body: { suspended: !!e.target.closest('[data-suspend]') } });
-      loadCardList();
+      const suspended = !!e.target.closest('[data-suspend]');
+      await api(`/cards/${id}/suspend`, { method: 'PUT', body: { suspended } });
+      card.suspended = suspended ? 1 : 0;
+      redrawRow(row, card);  // in place: redrawing the whole list would lose your scroll position
       refreshNav();
     } else if (e.target.closest('[data-edit]')) {
       row.classList.add('editing');
       row.innerHTML = `<textarea rows="2" class="e-front">${esc(card.front)}</textarea><textarea rows="2" class="e-back">${esc(card.back)}</textarea>
         <textarea rows="2" class="e-extra" placeholder="Extra">${esc(card.extra)}</textarea>
-        <div class="row"><select class="e-type"><option value="vocab">Vocab</option><option value="verb">Verb</option><option value="phrase">Phrase</option><option value="cloze">Cloze</option><option value="fix">Fix the mistake</option></select>
+        <div class="row"><span class="grow muted small"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves · <kbd>Esc</kbd> cancels</span><select class="e-type"><option value="vocab">Vocab</option><option value="verb">Verb</option><option value="phrase">Phrase</option><option value="cloze">Cloze</option><option value="fix">Fix the mistake</option></select>
         <button class="small" data-save>${icon('check')}Save</button><button class="ghost small" data-cancel>Cancel</button></div>`;
       $('.e-type', row).value = card.type;
+      if (!$('.e-type', row).value) $('.e-type', row).insertAdjacentHTML('beforeend', `<option value="${esc(card.type)}" selected>${esc(card.type)}</option>`);
+      $('.e-front', row).focus();
     } else if (e.target.closest('[data-save]')) {
-      await api(`/cards/${id}`, { method: 'PUT', body: { front: $('.e-front', row).value, back: $('.e-back', row).value, extra: $('.e-extra', row).value, type: $('.e-type', row).value } });
-      loadCardList();
+      await saveRow(row, card);
     } else if (e.target.closest('[data-cancel]')) {
-      loadCardList();
+      redrawRow(row, card);
     }
   } catch (err) { toast(err.message, 'error'); }
 });
+
+function redrawRow(row, card) {
+  row.insertAdjacentHTML('afterend', cardRow(card));
+  const fresh = row.nextElementSibling;
+  row.remove();
+  return fresh;
+}
+
+async function saveRow(row, card) {
+  const body = { front: $('.e-front', row).value.trim(), back: $('.e-back', row).value.trim(), extra: $('.e-extra', row).value.trim(), type: $('.e-type', row).value };
+  if (!body.front || !body.back) return toast('Fill in the front and back first', 'error');
+  const saved = await api(`/cards/${card.id}`, { method: 'PUT', body });
+  Object.assign(card, saved || body);
+  redrawRow(row, card).querySelector('[data-edit]')?.focus();
+}
+
+// Keyboard in a row being edited: Ctrl/Cmd+Enter saves, Esc cancels.
+$('#cb-list').addEventListener('keydown', e => {
+  const row = e.target.closest('.card-row.editing');
+  if (!row) return;
+  const card = S.cardList.find(c => c.id === +row.dataset.id);
+  if (e.key === 'Escape') { e.preventDefault(); redrawRow(row, card).querySelector('[data-edit]')?.focus(); }
+  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveRow(row, card).catch(err => toast(err.message, 'error')); }
+});
+$('#cb-list').addEventListener('click', e => { if (e.target.closest('[data-more-cards]')) moreRows(); });
 
 $('#cb-generate').addEventListener('click', e => {
   const v = $('#cb-scope').value;

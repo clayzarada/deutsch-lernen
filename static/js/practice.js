@@ -1,5 +1,5 @@
 // Practice page: generate exercise sets per chapter, answer them, get them graded.
-import { $, $$, S, api, esc, icon, busy, loading, emptyState, confirmDialog, toast, loadBooks, chapterOptions, registerView, isActive, store, modLabel } from './core.js';
+import { $, $$, S, api, esc, icon, busy, loading, emptyState, confirmDialog, toast, loadBooks, chapterOptions, registerView, isActive, store, modLabel, refreshNav } from './core.js';
 import { aiTag } from './aitag.js';
 
 const TYPE_LABEL = {
@@ -29,7 +29,7 @@ async function loadPractice() {
   showPtab();
   if (ptab === 'gaps') return loadGaps();
   await loadBooks();
-  $('#p-chapter').innerHTML = chapterOptions(S.practiceChapter) || '<option value="">Import a book first</option>';
+  $('#p-chapter').innerHTML = chapterOptions(S.practiceChapter || $('#p-chapter').value || readingChapter()) || '<option value="">Import a book first</option>';
   $('#p-generate').disabled = !S.books.length;
   await loadSets();
   // Coming from the plan or the reader: open an unfinished set for that chapter, if there is one.
@@ -40,17 +40,31 @@ async function loadPractice() {
   }
   if (open) await openSet(open);
   else if (!S.currentSet) {
-    $('#p-set').innerHTML = emptyState('practice', 'Pick a chapter and generate a set',
-      'Claude writes fresh exercises that match the chapter\'s vocabulary and grammar, then grades your answers with explanations.');
+    const unfinished = S.sets.find(x => (x.answered || 0) < x.total);
+    if (!S.books.length) {
+      $('#p-set').innerHTML = emptyState('practice', 'Import a book first', 'Practice sets are written from your textbook\'s chapters. Add a PDF in the Library.')
+        + '<p class="center"><button data-go="library">Go to the Library</button></p>';
+      return;
+    }
+    $('#p-set').innerHTML = emptyState('practice', unfinished ? 'Carry on, or make a new set' : 'Pick a chapter and generate a set',
+      'Claude writes fresh exercises that match the chapter\'s vocabulary and grammar, then grades your answers with explanations.')
+      + (unfinished ? `<p class="center p-continue"><button data-continue="${unfinished.id}">${icon('play')}<span>Continue “${esc(unfinished.title)}” (${unfinished.answered || 0}/${unfinished.total})</span></button></p>` : '');
+    $('[data-continue]', $('#p-set'))?.addEventListener('click', e => openSet(+e.currentTarget.dataset.continue));
   }
+}
+
+// The chapter you're reading in the Reader (in the book you read last), so a new set or episode starts there.
+export function readingChapter() {
+  const b = S.books.find(x => x.last_page > 1) || S.books[0];
+  return b?.chapters.find(c => b.last_page >= c.start_page && b.last_page <= c.end_page)?.id || '';
 }
 
 async function loadSets() {
   S.sets = await api('/exercise_sets');
   $('#p-sets').innerHTML = S.sets.length ? S.sets.map(s => {
     const pct = s.total ? Math.round((100 * (s.answered || 0)) / s.total) : 0;
-    return `<div class="set-item ${S.currentSet?.id === s.id ? 'active' : ''}" data-id="${s.id}">
-      <div class="grow"><div class="set-title">${esc(s.title)}${aiTag()}</div>
+    return `<div class="set-item ${S.currentSet?.id === s.id ? 'active' : ''}" data-id="${s.id}" tabindex="0" role="button">
+      <div class="grow"><div class="set-title" title="${esc(s.title)}">${esc(s.title)}${aiTag()}</div>
         <div class="meter"><div class="meter-bar"><span style="width:${pct}%"></span></div>
         <span>${s.answered || 0}/${s.total}${s.answered ? ` · ${Math.round((100 * s.correct) / s.answered)}%` : ''}</span></div></div>
       <button class="icon-btn danger-hover" data-del="${s.id}" title="Delete set">${icon('trash')}</button></div>`;
@@ -67,6 +81,10 @@ $('#p-sets').addEventListener('click', async e => {
   }
   const item = e.target.closest('.set-item');
   if (item) openSet(+item.dataset.id);
+});
+$('#p-sets').addEventListener('keydown', e => {
+  const item = e.target.closest('.set-item');
+  if (item && e.target === item && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSet(+item.dataset.id); }
 });
 
 $('#p-generate').addEventListener('click', e => {
@@ -101,7 +119,8 @@ function exerciseInput(e) {
 function feedbackHtml(e) {
   if (e.correct === null) return '';
   return `<div class="fb">${icon(e.correct ? 'check' : 'x')}<div><b>${e.correct ? 'Richtig!' : 'Not quite.'}</b> ${esc(e.feedback === 'Richtig!' ? '' : e.feedback)}
-    ${e.correct ? '' : `<details><summary>Show answer</summary><b>${esc(e.answer)}</b><p class="muted">${esc(e.explanation)}</p></details>`}</div></div>`;
+    ${e.correct ? '' : `<details><summary>Show answer</summary><b>${esc(e.answer)}</b><p class="muted">${esc(e.explanation)}</p></details>
+      <button type="button" class="link-btn fb-card" data-card="${e.id}" title="The question on the front, the right answer on the back">${icon('cards')}<span>Make a flashcard</span></button>`}</div></div>`;
 }
 
 function renderSet(s, drafts = {}) {
@@ -168,6 +187,11 @@ function renderSet(s, drafts = {}) {
   $$('textarea[data-ans]', pset).forEach(t => t.addEventListener('keydown', ev => {
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && t.value.trim()) { ev.preventDefault(); check({ [t.dataset.ans]: t.value }, t.closest('.ex')); }
   }));
+  $$('[data-card]', pset).forEach(b => b.addEventListener('click', () => busy(b, 'Making...', async () => {
+    const r = await api(`/exercises/${b.dataset.card}/card`, { method: 'POST' });
+    b.outerHTML = `<span class="fb-card done">${icon('check')}<span>${r.added ? 'Flashcard made' : 'Already a flashcard'}</span></span>`;
+    if (r.added) refreshNav();
+  })));
   $('#p-reset').addEventListener('click', async () => { renderSet(await api(`/exercise_sets/${s.id}/reset`, { method: 'POST' })); loadSets(); });
   $('#p-retry')?.addEventListener('click', async () => { renderSet(await api(`/exercise_sets/${s.id}/reset?wrong_only=true`, { method: 'POST' })); loadSets(); });
   // Put the cursor in the first question still to answer (after checking, or "Retry wrong ones").
@@ -186,10 +210,16 @@ const gnorm = s => (s || '').trim().toLowerCase().replace(/[.,!?;:]+$/, '');
 
 async function loadGaps() {
   await loadBooks();
-  const keep = S.gapChapterWant || $('#g-chapter').value || store.get('gapChapter') || '';
+  const keep = S.gapChapterWant || $('#g-chapter').value || store.get('gapChapter') || readingChapter();
   S.gapChapterWant = null;
   $('#g-chapter').innerHTML = chapterOptions(keep) || '<option value="">Import a book first</option>';
   $$('#g-kinds [data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === G.kind));
+  $('#g-new').disabled = !S.books.length;
+  if (!S.books.length) {
+    $('#g-sheet').innerHTML = emptyState('practice', 'Import a book first', 'Gap-fills use real sentences from your textbook. Add a PDF in the Library.')
+      + '<p class="center"><button data-go="library">Go to the Library</button></p>';
+    return;
+  }
   if (!G.sheet) {
     $('#g-sheet').innerHTML = emptyState('practice', 'Practice with your own book',
       'Pick a chapter and press New sheet. You get real sentences from it with an article, an adjective ending or a verb form to fill in. Marked instantly, as often as you like.');

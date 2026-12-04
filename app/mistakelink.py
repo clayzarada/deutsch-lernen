@@ -49,23 +49,38 @@ def _good_days(key, since):
                  "GROUP BY date HAVING MIN(correct)=1)", (key, since))["n"]
 
 
-def progress(m):
-    """Days of right answers so far (the weakest of the mistake's skills counts), or None if not linked."""
+def good_dates():
+    """Every skill's good days at once: {key: [dates]}. One query instead of one per skill and mistake (the Mistake
+    Book took seconds to open with a hundred linked mistakes)."""
+    out = {}
+    for r in db.q("SELECT key, date FROM decl_log GROUP BY key, date HAVING MIN(correct)=1"):
+        out.setdefault(r["key"], []).append(r["date"])
+    return out
+
+
+def progress(m, good=None):
+    """Days of right answers so far (the weakest of the mistake's skills counts), or None if not linked.
+    good: good_dates(), when checking many mistakes."""
     keys = json.loads(m["skills"] or "[]") if m.get("skills") else []
     if not keys:
         return None
     since = (m["last_seen"] or m["created_at"] or "")[:10]
-    return min(_good_days(k, since) for k in keys)
+    if good is None:
+        return min(_good_days(k, since) for k in keys)
+    return min(sum(1 for d in good.get(k, ()) if d >= since) for k in keys)
 
 
-def auto_learn(keys=None):
+def auto_learn(keys=None, good=None):
     """Mark linked mistakes learned when they've been drilled right on enough days. Returns those just learned."""
     learned = []
-    for m in db.q("SELECT * FROM mistakes WHERE status='open' AND skills IS NOT NULL AND skills <> '[]'"):
+    rows = db.q("SELECT * FROM mistakes WHERE status='open' AND skills IS NOT NULL AND skills <> '[]'")
+    if rows and good is None:
+        good = good_dates()
+    for m in rows:
         mk = json.loads(m["skills"])
         if keys is not None and not set(mk) & set(keys):
             continue
-        if progress(m) >= LEARNED_DAYS:
+        if progress(m, good) >= LEARNED_DAYS:
             db.ex("UPDATE mistakes SET status='learned', learned_at=?, learned_by='drill' WHERE id=?", (db.now(), m["id"]))
             learned.append({"id": m["id"], "wrong": m["wrong"], "correct": m["correct"]})
     return learned
