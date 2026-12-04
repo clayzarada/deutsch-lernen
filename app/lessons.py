@@ -29,6 +29,26 @@ except ImportError:
 
 PASS = 0.7
 ARTICLES = ("der", "die", "das")
+# The Grammar handbook topic (app/grammar_data.py) that goes deeper into each lesson's grammar point, so the
+# grammar step can link there and, through the topic's "Try it", to a drill of the same point. Hand-picked: the
+# automatic matching for Mistake Book entries guesses wrong for several titles ("wenn", "Two-part conjunctions").
+LESSON_TOPIC = {
+    "hallo": "pronouns", "woher": "present", "zahlen": "present", "cafe": "gender", "familie": "possessives",
+    "tag": "v2", "einkaufen": "plural", "wohnung": "pronouns", "stadt": "two-way", "freizeit": "modal",
+    "termine": "separable", "gestern": "perfekt", "beruf": "questions", "arzt": "imperative", "kleidung": "accusative",
+    "bahn": "modal", "wo": "two-way", "unterwegs": "prep-dat",
+    "urlaub": "partizip", "frueher": "praeteritum", "schulzeit": "modal", "geschenke": "dative",
+    "restaurant": "dative", "nachbarn": "prep-dat", "verkehr": "prep-akk", "umzug": "two-way", "mode": "adj-der",
+    "wohnungssuche": "adj-ein", "vergleich": "comparison", "morgens": "reflexive", "interessen": "verb-prep",
+    "umwelt": "coordinating", "gesundheit": "subordinate", "arbeit": "subordinate", "reise": "wenn-als-ob",
+    "medien": "questions", "amt": "konj2", "lebenslauf": "prep-dat",
+    "b1-lebenslauf": "praeteritum", "b1-schulzeit": "wenn-als-ob", "b1-reisepech": "perfekt",
+    "b1-arbeitstag": "subordinate", "b1-bewerbung": "konj2", "b1-gesund": "konj2", "b1-reklamation": "konj2",
+    "b1-weiterbildung": "zu-inf", "b1-bank": "zu-inf", "b1-medien": "relative", "b1-verein": "relative",
+    "b1-umwelt": "passive", "b1-geschichte": "passive", "b1-hausordnung": "passive", "b1-kollegen": "n-decl",
+    "b1-streik": "prep-gen", "b1-gefuehle": "da-wo", "b1-stadtland": "coordinating", "b1-wahl": "future",
+    "b1-amt": "questions", "b1-wohnungssuche": "adj-endings", "b1-nachrichten": "adj-endings",
+}
 PLURAL_ONLY = {"Eltern", "Geschwister", "Leute", "Ferien", "Lebensmittel", "Möbel", "Nebenkosten", "Öffnungszeiten", "Nachrichten"}
 LEVEL_ORDER = ("A1", "A2", "B1")
 
@@ -211,7 +231,9 @@ def lesson(lesson_id):
     c = _content(l, tr)
     idx = LESSONS.index(l)
     same = [x for x in LESSONS if x["level"] == l["level"]]
+    from .grammar import topic_link  # grammar imports the drill engines; keep this module light to import
     return {**c, "n": idx + 1, "count": len(LESSONS), "ln": same.index(l) + 1, "level_count": len(same),
+            "topic": topic_link(LESSON_TOPIC.get(lesson_id), tr),
             "quiz": quiz(lesson_id, tr=tr), "pass": PASS,
             "done": bool(p and p["done_at"]), "best": p["best"] if p else None, "total": p["total"] if p else None,
             "cards_left": sum(1 for w in c["words"] if w["de"] not in have),

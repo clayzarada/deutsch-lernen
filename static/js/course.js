@@ -97,7 +97,9 @@ function renderLesson() {
   const l = C.lesson, box = $('#course-box');
   if (C.step === 'words') {
     box.innerHTML = shell(`<div class="word-grid">${l.words.map(w => `<div class="word-card"><div><b>${w.article ? `<span class="art-${w.article}">${w.article}</span> ${esc(w.word)}` : esc(w.de)}</b><span>${esc(w.en)}</span></div>${hear(w.de)}</div>`).join('')}</div>
-      <p class="muted small">Say each word aloud. Nouns come with der, die or das: learn them as one piece.</p>`, nextBtn());
+      <div class="row wrap lesson-note"><p class="muted small grow">Say each word aloud. Nouns come with der, die or das: learn them as one piece.</p>
+        ${l.cards_left ? `<button data-act="cards" class="ghost small">${icon('cards')}<span>Add ${l.cards_left} words to my flashcards</span></button>`
+          : `<span class="muted small lesson-in-cards">${icon('check')}<span>These words are in your flashcards</span></span>`}</div>`, nextBtn());
   } else if (C.step === 'dialogue') {
     box.innerHTML = shell(`<div class="dialogue ${C.english ? 'show-en' : ''}">${l.dialogue.map(d => `<div class="line"><span class="who">${esc(d.who)}</span><div class="grow"><p>${esc(d.de)}</p><p class="en muted small">${esc(d.en)}</p></div>${hear(d.de)}</div>`).join('')}</div>
       <label class="check"><input type="checkbox" id="dlg-en" ${C.english ? 'checked' : ''}> Show the English</label>
@@ -105,10 +107,21 @@ function renderLesson() {
     $('#dlg-en').addEventListener('change', e => { C.english = e.target.checked; $('.dialogue').classList.toggle('show-en', C.english); });
   } else if (C.step === 'grammar') {
     box.innerHTML = shell(`<div class="grammar"><h2>${esc(l.grammar.title)}</h2>${md(l.grammar.text)}
-      <ul class="examples">${l.grammar.examples.map(x => `<li><span><b>${esc(x.de)}</b><small class="muted">${esc(x.en)}</small></span>${hear(x.de)}</li>`).join('')}</ul></div>`, nextBtn('Start the quiz'));
+      <ul class="examples">${l.grammar.examples.map(x => `<li><span><b>${esc(x.de)}</b><small class="muted">${esc(x.en)}</small></span>${hear(x.de)}</li>`).join('')}</ul>
+      ${topicLinks(l.topic)}</div>`, nextBtn('Start the quiz'));
   } else if (C.step === 'quiz') renderQuiz();
   else renderDone();
   box.scrollIntoView({ block: 'start' });
+  // Keyboard flow: Enter (or Space) on the focused button goes on to the next step.
+  if (C.step !== 'quiz' && C.step !== 'done') $('[data-act="next"]', box)?.focus({ preventScroll: true });
+}
+
+// The handbook topic behind the lesson's grammar point, and a drill of the same point (the topic's "Try it").
+function topicLinks(t) {
+  if (!t) return '';
+  return `<div class="lesson-topic"><span class="muted small grow">More on this: <b>${esc(t.title)}</b></span>
+    <button class="ghost small" data-act="handbook">${icon('page')}<span>Open in the Grammar handbook</span></button>
+    ${t.try ? `<button class="ghost small" data-act="drill">${icon('target')}<span>Practice this</span></button>` : ''}</div>`;
 }
 
 // ---------- the level test (same questions and screen as a lesson quiz) ----------
@@ -151,10 +164,13 @@ function renderTestDone() {
       <button data-act="test-retry" class="ghost">${icon('undo')}<span>${r.passed ? 'Take it again' : 'Try again'}</span></button>
       <button data-act="back" class="link-btn">All lessons</button>
     </div></div>`;
+  $('#course-box .done-screen button')?.focus({ preventScroll: true });
 }
 
 // ---------- the quiz (a lesson's or a level test's) ----------
-const norm = s => s.toLowerCase().replace(/[.!?,;:"„“”']/g, '').replace(/\s+/g, ' ').trim();
+// ae, oe, ue and ss count as ä, ö, ü and ß (the usual way to type German without those keys), as in the drills.
+const norm = s => s.toLowerCase().replace(/[.!?,;:"„“”']/g, '').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+  .replace(/ß/g, 'ss').replace(/\s+/g, ' ').trim();
 const current = () => C.test || C.lesson;
 
 function startQuiz() { Object.assign(C, { qi: 0, results: [], answered: null }); }
@@ -215,8 +231,10 @@ function renderDone() {
       ${levelDone ? `<button data-act="level-test" data-level="${l.level}" class="${l.cards_left ? 'ghost' : ''}">Take the ${l.level} test${icon('right')}</button>` : ''}
       ${r.passed && l.next && !levelDone ? `<button data-act="next-lesson" class="${l.cards_left ? 'ghost' : ''}">Next lesson${icon('right')}</button>` : ''}
       <button data-act="retry" class="ghost">${icon('undo')}<span>${r.passed ? 'Do the quiz again' : 'Try again'}</span></button>
+      ${l.topic?.try ? `<button data-act="drill" class="ghost">${icon('target')}<span>Practice this grammar</span></button>` : ''}
       <button data-act="back" class="link-btn">All lessons</button>
     </div></div>`;
+  $('#course-box .done-screen button')?.focus({ preventScroll: true });
 }
 
 async function act(name, btn) {
@@ -246,8 +264,10 @@ async function act(name, btn) {
     toast(`Added ${r.added} cards. They show up in Flashcards, a few new ones a day.`);
     l.cards_left = 0;
     refreshNav();
-    renderDone();
+    if (C.step === 'done') renderDone(); else renderLesson();
   });
+  if (name === 'handbook') { S.grammarTopic = l.topic.id; return show('grammar'); }
+  if (name === 'drill') { const t = l.topic.try; S[t.view + 'Want'] = t; return show(t.view); }
 }
 
 document.addEventListener('keydown', e => {

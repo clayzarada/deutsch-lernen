@@ -15,39 +15,50 @@ from .i18n import lang, localize
 router = APIRouter()
 
 
-def _pick(v):
-    """One half of an (English, Turkish) pair for the app language; anything else is returned as it is."""
+def _pick(v, tr=None):
+    """One half of an (English, Turkish) pair for the app language; anything else is returned as it is.
+    Pass tr when picking many strings: looking the language up reads the settings from the database each time
+    (the handbook index took over a second when every title and summary did that)."""
     if isinstance(v, tuple) and len(v) == 2:
-        return v[1] if lang() == "tr" else v[0]
+        if tr is None:
+            tr = lang() == "tr"
+        return v[1] if tr else v[0]
     return v
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # The handbook
 # ---------------------------------------------------------------------------------------------------------------
-def _block(b):
+def _block(b, tr):
     kind = b[0]
     if kind == "table":
         t = b[1]
-        return {"kind": "table", "cols": [_pick(c) for c in t["cols"]],
-                "rows": [[_pick(c) for c in r] for r in t["rows"]], "caption": _pick(t["caption"]) if t["caption"] else ""}
-    return {"kind": kind, "text": _pick(b[1:3])}
+        return {"kind": "table", "cols": [_pick(c, tr) for c in t["cols"]],
+                "rows": [[_pick(c, tr) for c in r] for r in t["rows"]], "caption": _pick(t["caption"], tr) if t["caption"] else ""}
+    return {"kind": kind, "text": _pick(b[1:3], tr)}
 
 
 def topic_view(t):
     """A topic in the app language, ready for the page."""
     tr = lang() == "tr"
-    return {"id": t["id"], "level": t["level"], "theme": t["theme"], "title": _pick(t["title"]),
-            "summary": _pick(t["summary"]), "body": [_block(b) for b in t["body"]],
+    return {"id": t["id"], "level": t["level"], "theme": t["theme"], "title": _pick(t["title"], tr),
+            "summary": _pick(t["summary"], tr), "body": [_block(b, tr) for b in t["body"]],
             "examples": [{"de": de, "tr": (tr_ if tr else en)} for de, en, tr_ in t["examples"]],
             "mistakes": [{"wrong": w, "right": r, "why": (wt if tr else we)} for w, r, we, wt in t["mistakes"]],
             "note": t["note"], "try": t["try"]}
 
 
 def index():
-    return {"levels": LEVELS, "themes": [{"id": k, "title": _pick(v)} for k, v in THEMES],
-            "topics": [{"id": t["id"], "level": t["level"], "theme": t["theme"], "title": _pick(t["title"]),
-                        "summary": _pick(t["summary"]), "has_try": bool(t["try"])} for t in TOPICS]}
+    tr = lang() == "tr"
+    return {"levels": LEVELS, "themes": [{"id": k, "title": _pick(v, tr)} for k, v in THEMES],
+            "topics": [{"id": t["id"], "level": t["level"], "theme": t["theme"], "title": _pick(t["title"], tr),
+                        "summary": _pick(t["summary"], tr), "has_try": bool(t["try"])} for t in TOPICS]}
+
+
+def topic_link(tid, tr=None):
+    """A short pointer to a handbook topic (for links from lessons and drills), or None."""
+    t = TOPIC_BY_ID.get(tid or "")
+    return {"id": t["id"], "title": _pick(t["title"], tr), "try": t["try"]} if t else None
 
 
 # ---------- search ----------
@@ -194,11 +205,11 @@ def mistake_topic(m):
 
 
 def mistake_links(status="open"):
-    out = {}
+    out, tr = {}, lang() == "tr"
     for m in db.q("SELECT id, topic, question, wrong, correct, explanation, skills FROM mistakes WHERE status=?", (status,)):
         tid = mistake_topic(m)
         if tid:
-            out[m["id"]] = {"id": tid, "title": _pick(TOPIC_BY_ID[tid]["title"])}
+            out[m["id"]] = {"id": tid, "title": _pick(TOPIC_BY_ID[tid]["title"], tr)}
     return out
 
 
@@ -347,12 +358,25 @@ def grammar_topic(topic_id: str):
     t = TOPIC_BY_ID.get(topic_id)
     if not t:
         raise db.UserError("There is no such grammar topic.")
-    return topic_view(t)
+    from . import lessons  # the course lessons that teach this point, so the topic can link back to them
+    return {**topic_view(t), "lessons": [{"id": l["id"], "title": l["title"], "level": l["level"]}
+                                         for l in lessons.LESSONS if lessons.LESSON_TOPIC.get(l["id"]) == topic_id]}
 
 
 @router.get("/api/grammar/search")
 def grammar_search(q: str = ""):
     return {"ids": search(q)}
+
+
+@router.get("/api/grammar/skill")
+def grammar_skill(keys: str = ""):
+    """The handbook topic behind a drill question's skills (comma-separated keys, most telling first), so a wrong
+    answer can link straight to the explanation. {"topic": null} when no topic covers them."""
+    for k in keys.split(",")[:6]:
+        tid = skill_topic(k.strip())
+        if tid:
+            return {"topic": topic_link(tid)}
+    return {"topic": None}
 
 
 @router.get("/api/grammar/mistakes")
