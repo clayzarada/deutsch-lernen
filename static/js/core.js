@@ -1,4 +1,5 @@
 // Shared helpers, app state and navigation used by every page.
+import { speakGerman, playUrl, isPlaying, stop as stopVoice } from './voice.js';
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -82,35 +83,26 @@ const ICONS = {
   calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
 };
 
-// ---------- pronunciation: Gemini reads a short German text aloud; without a key, the computer's own voice ----------
-export function sayLocally(text) {
-  if (!window.speechSynthesis) return false;
-  const u = new SpeechSynthesisUtterance(String(text).replace(/…|\.\.\./g, ' '));
-  u.lang = 'de-DE';
-  const vs = speechSynthesis.getVoices();
-  const v = vs.find(x => x.lang === 'de-DE') || vs.find(x => x.lang?.startsWith('de'));
-  if (v) u.voice = v;
-  u.rate = 0.9;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
-  return true;
+// ---------- pronunciation: the computer's own German voice (voice.js); Gemini only if chosen in Settings ----------
+const hearOpts = btn => ({ voice: S.settings?.hear_voice || '', slow: S.settings?.hear_rate === 'slow', btn });
+/** Reads short German text with the computer's voice. Returns false if nothing could speak it. */
+export function sayLocally(text, btn = null) {
+  return speakGerman(text, hearOpts(btn)).then(() => true, err => { toast(err.message, 'error'); return false; });
 }
-let clip;
+export { stopVoice };
+document.addEventListener('viewchange', () => stopVoice());
 export async function playClip(text, btn) {
-  if (!S.settings?.has_gemini_key) {
-    if (!sayLocally(text)) toast('Add a free Google Gemini key in Settings to hear pronunciation', 'error');
-    return;
-  }
-  clip?.pause();
+  if (btn && isPlaying(btn)) return stopVoice();  // clicking a playing button stops it
+  if (!(S.settings?.hear_gemini === '1' && S.settings?.has_gemini_key)) return sayLocally(text, btn);
+  stopVoice();
   btn?.classList.add('playing');
   try {
     const r = await api('/speak', { method: 'POST', body: { text } });
-    clip = new Audio(URL.createObjectURL(await r.blob()));
-    clip.onended = () => btn?.classList.remove('playing');
-    await clip.play();
+    await playUrl(URL.createObjectURL(await r.blob()), btn);
   } catch (e) {
     btn?.classList.remove('playing');
-    toast(e.message, 'error');
+    toast(e.message + " Using the computer's voice instead.", 'error');
+    return sayLocally(text, btn);
   }
 }
 

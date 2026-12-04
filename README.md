@@ -38,7 +38,7 @@ Then:
 
 Reader keyboard shortcuts: ←/→ change page, R/T/P/H/E switch tools, Ctrl+Z undo your last writing.
 
-**Hear it:** with a Google Gemini key, select text in the Reader and press *Hear it*, or press the speaker icon on flashcards, vocabulary and transcript lines.
+**Hear it:** select text in the Reader and press *Hear it*, or press the speaker icon on flashcards, vocabulary, lessons and transcript lines. Your computer's own German voice reads it instantly, with no setup (the best one is picked: Microsoft's natural voices in Edge on Windows, Premium/Enhanced voices on a Mac; choose another voice or a slower speed under Settings → Pronunciation). If the window has no German voice, the app asks the operating system's voice instead (`say` on macOS). The Google Gemini voice is optional for this.
 
 ## Gemini Notebook
 
@@ -67,7 +67,8 @@ Everything stays on this computer, in the `data` folder: `study.db` holds your p
 |---|---|
 | `app/main.py` | The web server: every `/api/...` route |
 | `app/ai.py` | All Claude API calls and their prompts |
-| `app/tts.py` | Google Gemini text-to-speech (listening episodes, "hear it") |
+| `app/tts.py` | Google Gemini text-to-speech (listening episodes; "Hear it" only if turned on) |
+| `app/localvoice.py` | The computer's own German voice rendered to WAV (macOS `say`, Windows System.Speech): the "Hear it" fallback |
 | `app/planner.py` | Stats, streaks, and the coach's daily plans |
 | `app/pdfs.py` | Chapter detection, page text, cover thumbnails, exporting your answers into a PDF |
 | `app/srs.py` | Flashcard scheduling |

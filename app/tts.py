@@ -1,4 +1,6 @@
-"""Text-to-speech with Google's Gemini API: listening episodes and "hear it" pronunciation."""
+"""Text-to-speech with Google's Gemini API: listening episodes, and "Hear it" if the learner turns that on in Settings.
+
+Pronunciation normally uses the computer's own voice (static/js/voice.js, app/localvoice.py)."""
 import base64
 import hashlib
 import io
@@ -21,7 +23,7 @@ TURNS_PER_REQUEST = 12  # long episodes are voiced in chunks and joined
 def _client():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
-        raise AIError("No Google Gemini API key yet. Add one under Settings to use audio features.")
+        raise AIError("No Google Gemini API key yet. Add one under Settings to make listening episodes.")
     return genai.Client(api_key=key)
 
 

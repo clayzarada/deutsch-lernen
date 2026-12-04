@@ -106,6 +106,9 @@ DEFAULT_SETTINGS = {
     "tts_model": "gemini-3.8-flash-tts",
     "voice_a": "Kore",
     "voice_b": "Puck",
+    "hear_voice": "",   # "Hear it" buttons: the window's German voice by name ("" = the best one), or "system:<name>"
+    "hear_rate": "normal",  # "normal" or "slow"
+    "hear_gemini": "",  # "1" = "Hear it" uses the Gemini voice (needs the key, slower); off = the computer's voice
     "monthly_budget": "",
     "onboarded": "",   # "1" once the welcome flow is finished (or skipped)
     "cloud_backup": "",       # "1" = Plus: back up the study data to the cloud once a day

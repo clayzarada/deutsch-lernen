@@ -1,5 +1,6 @@
 // Resources and Settings pages.
-import { $, S, api, esc, icon, toast, registerView, confirmDialog, emptyState, updateNavStatus, playClip, setNavLayout } from './core.js';
+import { $, S, api, esc, icon, toast, registerView, confirmDialog, emptyState, updateNavStatus, setNavLayout } from './core.js';
+import { sortedVoices, voicesReady, serverVoices, speakGerman, playUrl, isPlaying, stop as stopVoice } from './voice.js';
 import { setLanguage } from './i18n.js';
 
 // ---------- resources ----------
@@ -34,6 +35,7 @@ $('#res-list').addEventListener('click', async e => {
 const FIELDS = {
   ui_language: 's-ui-lang', nav_layout: 's-nav', model: 's-model', quick_model: 's-quick-model', effort: 's-effort', level: 's-level', native_language: 's-native', daily_minutes: 's-minutes',
   goal: 's-goal', exam_date: 's-exam', new_cards_per_day: 's-newcards', desired_retention: 's-retention', new_card_order: 's-card-order', imported_new_per_day: 's-imported-cap', monthly_budget: 's-budget', tts_model: 's-tts-model', voice_a: 's-voice-a', voice_b: 's-voice-b',
+  hear_rate: 's-hear-rate',
 };
 
 registerView('settings', loadSettings);
@@ -48,6 +50,9 @@ function loadSettings() {
   for (const [k, id] of Object.entries(FIELDS)) $('#' + id).value = s[k] ?? '';
   $('#s-web').checked = s.web_search === '1';
   $('#s-share').checked = s.share_usage === '1';
+  $('#s-hear-gemini').checked = s.hear_gemini === '1';
+  fillHearVoices(s.hear_voice || '');
+  $('#s-hear-gemini').disabled = !s.has_gemini_key && s.hear_gemini !== '1';
   $('#s-key').value = '';
   $('#s-key').placeholder = s.own_key ? 'Saved. Paste a new key to replace it.' : 'Paste your key from console.anthropic.com';
   $('#key-state').innerHTML = keyPill(s.own_key);
@@ -304,13 +309,53 @@ $('#backup-load-file').addEventListener('change', async e => {
   } catch (err) { toast(err.message, 'error'); }
 });
 
+const SAMPLE = 'Hallo! Schön, dass du da bist. Heute lernen wir zusammen Deutsch.';
+
+// ---------- pronunciation: the computer's German voices (best first), or the system's voices via the server ----------
+const voiceOption = (value, label, sel) => `<option value="${esc(value)}" data-no-i18n ${value === sel ? 'selected' : ''}>${esc(label)}</option>`;
+// 'Microsoft Katja Online (Natural) - German (Germany)' -> 'Katja Online (Natural) · Germany'
+const shortName = n => n.replace(/^Microsoft /, '').replace(/ - German \((.+)\)$/, ' · $1');
+async function fillHearVoices(saved) {
+  const box = $('#s-hear-voice');
+  const draw = (web, system) => {
+    const cur = box.options.length ? box.value : saved;
+    const best = web[0]?.name || system[0];
+    const opts = [`<option value="">${best ? 'Automatic (the best one)' : 'Automatic'}</option>`,
+      ...web.map(v => voiceOption(v.name, shortName(v.name), cur)),
+      ...system.map(n => voiceOption('system:' + n, n, cur))];
+    if (cur && !web.some(v => v.name === cur) && !system.some(n => 'system:' + n === cur)) opts.push(voiceOption(cur, cur, cur));  // keep a saved choice
+    box.innerHTML = opts.join('');
+    box.value = cur;
+    const auto = web[0]?.name || system[0];
+    $('#hear-note').textContent = !web.length && !system.length ? 'No German voice found on this computer yet.'
+      : auto ? `Automatic uses ${shortName(auto)}.` : '';
+  };
+  box.innerHTML = '';
+  draw(sortedVoices(), []);
+  const web = await voicesReady();
+  draw(sortedVoices(), web.length ? [] : await serverVoices());
+}
+
+$('#s-hear-test').addEventListener('click', e => {
+  speakGerman(SAMPLE, { voice: $('#s-hear-voice').value, slow: $('#s-hear-rate').value === 'slow', btn: e.currentTarget })
+    .catch(err => toast(err.message, 'error'));
+});
+
 $('#s-voice-test').addEventListener('click', async e => {
-  if ($('#s-voice-a').value !== S.settings.voice_a) await saveSettings(true);
-  playClip('Hallo! Schön, dass du da bist. Heute lernen wir zusammen Deutsch.', e.currentTarget);
+  const btn = e.currentTarget;
+  if (isPlaying(btn)) return stopVoice();
+  if (!S.settings.has_gemini_key && !$('#s-gkey').value.trim()) return toast('Add a Gemini API key first.', 'error');
+  try {
+    if ($('#s-voice-a').value !== S.settings.voice_a || $('#s-gkey').value.trim()) await saveSettings(true);
+    btn.classList.add('playing');
+    const r = await api('/speak', { method: 'POST', body: { text: SAMPLE } });
+    await playUrl(URL.createObjectURL(await r.blob()), btn);
+  } catch (err) { btn.classList.remove('playing'); toast(err.message, 'error'); }
 });
 
 async function saveSettings(quiet = false) {
-  const body = { web_search: $('#s-web').checked ? '1' : '0', share_usage: $('#s-share').checked ? '1' : '0' };
+  const body = { web_search: $('#s-web').checked ? '1' : '0', share_usage: $('#s-share').checked ? '1' : '0',
+    hear_gemini: $('#s-hear-gemini').checked ? '1' : '', hear_voice: $('#s-hear-voice').value };
   for (const [k, id] of Object.entries(FIELDS)) body[k] = $('#' + id).value;
   if ($('#s-key').value.trim()) body.api_key = $('#s-key').value.trim();
   if ($('#s-gkey').value.trim()) body.gemini_key = $('#s-gkey').value.trim();
