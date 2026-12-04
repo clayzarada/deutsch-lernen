@@ -68,7 +68,38 @@ function loadSettings() {
     $('#about-author').textContent = s.credits.author;
     $('#about-copyright').textContent = s.credits.copyright;
   }
+  markClean();
 }
+
+// ---------- unsaved changes: a bar that stays in view, and Ctrl/⌘+S ----------
+// Most settings need "Save settings" at the very bottom of a long page; the bar makes that hard to miss.
+const formState = () => JSON.stringify([...Object.values(FIELDS), 's-key', 's-gkey'].map(id => $('#' + id).value)
+  .concat([$('#s-web').checked, $('#s-share').checked]));
+let cleanState = '';
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+function markClean() { cleanState = formState(); showSaveBar(); }
+function showSaveBar() {
+  const dirty = cleanState && formState() !== cleanState;
+  let bar = $('#save-bar');
+  if (!dirty) { bar?.remove(); return; }
+  if (bar) return;
+  bar = document.createElement('div');
+  bar.id = 'save-bar';
+  bar.className = 'save-bar';
+  bar.innerHTML = `<span class="grow">You have unsaved changes</span>
+    <button type="button" class="ghost small" data-discard>Discard</button>
+    <button type="submit" class="small">${icon('check')}<span>Save settings</span><kbd>${isMac ? '⌘' : 'Ctrl'}+S</kbd></button>`;
+  bar.querySelector('[data-discard]').addEventListener('click', loadSettings);
+  $('#settings-form').append(bar);
+}
+$('#settings-form').addEventListener('input', showSaveBar);
+$('#settings-form').addEventListener('change', showSaveBar);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('#view-settings').classList.contains('hidden')) {
+    e.preventDefault();
+    $('#settings-form').requestSubmit();
+  }
+});
 
 // ---------- account (Plus) ----------
 // Euro countries pay €9.99 / €79 with VAT included, everyone else $9.99 / $79 (Stripe picks the currency at checkout

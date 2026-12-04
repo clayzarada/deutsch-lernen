@@ -136,6 +136,8 @@ export function toast(msg, kind = 'info') {
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   el.innerHTML = icon(kind === 'error' ? 'x' : 'check') + `<span>${esc(msg)}</span>`;
+  el.title = 'Click to close';
+  el.addEventListener('click', () => el.remove());
   $('#toast').append(el);
   setTimeout(() => el.classList.add('out'), kind === 'error' ? 7000 : 3500);
   setTimeout(() => el.remove(), kind === 'error' ? 7400 : 3900);
@@ -177,7 +179,9 @@ function openModal(html, onReady) {
 
 export async function confirmDialog(title, text = '', { ok = 'OK', danger = false } = {}) {
   const r = await openModal(`<form method="dialog"><h2>${esc(title)}</h2>${text ? `<p class="muted">${esc(text)}</p>` : ''}
-    <div class="modal-actions"><button value="ok" class="${danger ? 'danger' : ''}">${esc(ok)}</button><button value="cancel" class="ghost">Cancel</button></div></form>`);
+    <div class="modal-actions"><button value="ok" class="${danger ? 'danger' : ''}">${esc(ok)}</button><button value="cancel" class="ghost">Cancel</button></div></form>`,
+    // A risky action never runs on a stray Enter: the focus starts on Cancel.
+    d => { if (danger) $('button[value=cancel]', d).focus(); });
   return r === 'ok';
 }
 
@@ -195,9 +199,29 @@ export function md(src) {
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  let out = '', list = null;
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    // bare links become clickable too; punctuation right after them stays outside the link
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+?)([.,;:!?]*)(?=$|[\s)<])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>$3');
+  // Markdown tables ("| Day | Focus |" lines, with a "|---|---|" line under the header) become real tables.
+  const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  const isRule = row => /^[\s|:-]+$/.test(row) && row.includes('-');
+  let out = '', list = null, table = [];
+  const flushTable = () => {
+    if (!table.length) return;
+    const head = table.length > 1 && isRule(table[1]);
+    const rows = table.filter(r => !isRule(r));
+    const body = head ? rows.slice(1) : rows;
+    out += `<div class="md-table"><table>${head ? `<thead><tr>${cells(rows[0]).map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead>` : ''}`
+      + `<tbody>${body.map(r => `<tr>${cells(r).map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    table = [];
+  };
   for (const line of String(src || '').split('\n')) {
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      if (list) { out += `</${list}>`; list = null; }
+      table.push(line);
+      continue;
+    }
+    flushTable();
     const m = line.match(/^\s*([-*•]|\d+\.)\s+(.*)/);
     if (m) {
       const t = /\d/.test(m[1]) ? 'ol' : 'ul';
@@ -210,6 +234,7 @@ export function md(src) {
     if (h) out += `<h4>${inline(h[1])}</h4>`;
     else if (line.trim()) out += `<p>${inline(line)}</p>`;
   }
+  flushTable();
   if (list) out += `</${list}>`;
   return `<div class="md">${out}</div>`;
 }
@@ -240,7 +265,7 @@ export function setNavLayout(layout) {
   document.body.dataset.nav = layout === 'top' ? 'top' : 'side';
   if (!$('.nav-sub')) {
     for (const [section, pages] of Object.entries(SECTIONS)) {
-      if (pages.length < 2) continue;
+      if (pages.length < 2) { $(`#nav a[data-section="${section}"]`)?.classList.add('single'); continue; }
       const a = $(`#nav a[data-section="${section}"]`);
       if (!a) continue;
       const sub = document.createElement('div');

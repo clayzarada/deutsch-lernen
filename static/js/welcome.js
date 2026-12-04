@@ -34,7 +34,7 @@ export function startWelcome() {
 const option = (group, value, title, text, on) =>
   `<button type="button" class="w-option ${on ? 'on' : ''}" data-w="${group}" data-value="${value}"><span class="w-radio">${on ? icon('check') : ''}</span><span><b>${esc(title)}</b><small>${esc(text)}</small></span></button>`;
 
-function render() {
+function render(focusValue = null) {
   const steps = [
     () => `<div class="w-hero"><span class="flag big"><i></i><i></i><i></i></span><h1>Willkommen!</h1>
         <p>Deutsch lernen helps you learn German a little every day: a course from A1 to B1, flashcards, grammar explained and drilled, short texts to read, and your own textbook, in one place.</p>
@@ -57,8 +57,26 @@ function render() {
       ${W.step ? `<button type="button" class="ghost" data-w-act="back">${icon('left')}Back</button>` : `<button type="button" class="link-btn" data-w-act="skip">Skip setup</button>`}
       <span class="grow"></span>
       <button type="button" data-w-act="${last ? 'finish' : 'next'}">${W.step === 0 ? "Let's go" : last ? 'Start learning' : 'Next'}${icon('right')}</button>
-    </div></div>`;
+    </div>${W.step ? `<p class="w-keys">${last ? 'Use ↑ ↓ to move, Space to tick a pack and Enter to start' : 'Use ↑ ↓ to choose and Enter to go on'}</p>` : ''}</div>`;
+  // Keep the keyboard where it was: on the option just picked, else the chosen one, else the main button.
+  const opt = focusValue != null && $(`#welcome [data-w][data-value="${focusValue}"]`);
+  (opt || $('#welcome .w-option.on') || $('#welcome [data-w-act=next], #welcome [data-w-act=finish]'))?.focus();
 }
+
+// Keyboard: ↑/↓ move between the options (and pick one, like radio buttons), Enter on a picked answer goes on.
+$('#welcome').addEventListener('keydown', e => {
+  const opts = [...document.querySelectorAll('#welcome [data-w]')];
+  const i = opts.indexOf(document.activeElement);
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && opts.length) {
+    e.preventDefault();
+    const n = opts[(i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length];
+    if (n.dataset.w === 'pack') n.focus(); else n.click();
+  } else if (e.key === 'Enter' && i >= 0) {  // Space still ticks a flashcard pack
+    e.preventDefault();
+    if (opts[i].dataset.w !== 'pack' && !opts[i].classList.contains('on')) opts[i].click();
+    $('#welcome [data-w-act=next], #welcome [data-w-act=finish]')?.click();
+  }
+});
 
 async function finish(skip) {
   const level = LEVELS.find(l => l[0] === W.level)[1];
@@ -96,7 +114,7 @@ $('#welcome').addEventListener('click', async e => {
       if (o.dataset.w === 'level') W.packs = new Set(v === 'new' || v === 'basics' ? ['phrases'] : ['verbs', 'nouns-1']);
       if (o.dataset.w === 'level' && v === 'more') W.way = 'book';
     }
-    return render();
+    return render(v);
   }
   const a = e.target.closest('[data-w-act]')?.dataset.wAct;
   if (a === 'next') { W.step++; render(); }

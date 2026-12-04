@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/static/css/grammar.css">
 <link rel="stylesheet" href="/static/css/course.css">
 <link rel="stylesheet" href="/static/css/cardsort.css">
+<link rel="stylesheet" href="/static/css/home.css">
 <script src="/static/vendor/pdf.min.js"></script>
 </head>
 <body>
@@ -53,6 +54,7 @@
     <div id="home-next" class="home-next" data-skel="block"></div>
     <div id="setup"></div>
     <div class="today-grid">
+      <div class="main-stack">
       <div class="panel plan-panel">
         <div class="panel-head">
           <div><h2>Today's plan</h2><p class="muted small" id="plan-meta">A session built from your progress, weak spots and flashcards.</p></div>
@@ -66,6 +68,9 @@
         <div id="plan-leftovers"></div>
         <div id="plan" data-skel="list"></div>
       </div>
+      <h2 class="section-title">Today in numbers</h2>
+      <div id="stat-tiles" class="tiles" data-skel="tiles"></div>
+      </div>
       <div class="side-stack">
         <div id="today-progress"></div>
         <div id="today-journey" data-skel="block"></div>
@@ -74,8 +79,6 @@
         <div class="panel"><h2>Weak spots</h2><p class="muted small">Topics you get wrong most (last 30 days)</p><div id="weak-topics" data-skel="lines"></div></div>
       </div>
     </div>
-    <h2 class="section-title">Today in numbers</h2>
-    <div id="stat-tiles" class="tiles" data-skel="tiles"></div>
   </section>
 
   <!-- PROGRESS: honest measurement of what the learner can do -->

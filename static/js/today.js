@@ -116,10 +116,14 @@ function renderCalendar(cal) {
       <span class="cal-legend muted small">less<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>goal met</span></div>`;
 }
 
+// The five weakest show; the rest wait behind "Show all", so the side column stays short.
+const WEAK_SHOWN = 5;
 function renderWeak(topics) {
+  $('#weak-topics').classList.remove('all');
   $('#weak-topics').innerHTML = topics.length
-    ? topics.map(w => `<button class="topic" data-mk-topic="${esc(w.topic)}" title="See these mistakes"><div class="topic-top"><span>${esc(w.topic)}</span><b>${w.accuracy}%</b></div>
+    ? topics.map((w, i) => `<button class="topic ${i >= WEAK_SHOWN ? 'extra' : ''}" data-mk-topic="${esc(w.topic)}" title="See these mistakes"><div class="topic-top"><span>${esc(w.topic)}</span><b>${w.accuracy}%</b></div>
         <div class="meter-bar ${w.accuracy < 60 ? 'bad' : w.accuracy < 80 ? 'mid' : ''}"><span style="width:${w.accuracy}%"></span></div></button>`).join('')
+      + (topics.length > WEAK_SHOWN ? `<p class="weak-more"><button class="link-btn" data-weak-all>${`Show all ${topics.length}`}</button></p>` : '')
       + '<button class="link-btn" data-go="mistakes">Open Mistake Book →</button>'
     : '<p class="muted small">Answer some questions and the topics you struggle with show up here.</p>';
 }
@@ -297,6 +301,8 @@ $('#plan-leftovers').addEventListener('click', async e => {
 });
 
 $('#weak-topics').addEventListener('click', e => {
+  const more = e.target.closest('[data-weak-all]');
+  if (more) { $('#weak-topics').classList.add('all'); more.parentElement.remove(); return; }
   const t = e.target.closest('[data-mk-topic]');
   if (!t) return;
   if (t.dataset.mkTopic.startsWith('Declensions')) { S.declTab = 'free'; return show('decl'); }
