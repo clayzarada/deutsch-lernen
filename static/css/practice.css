@@ -32,8 +32,16 @@
 
 /* Mistake Book: counts never squeezed into a column; per-mistake actions */
 .mk-counts { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mk-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; margin-top: auto; padding-top: 6px; }
+.mk-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+.mk-foot > p { flex: 1 1 220px; }
+.mk-acts { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .mk-acts .link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; font-size: 12.5px; }
 .mk-acts .link-btn .icon { width: 13px; height: 13px; }
-.mk-item .mk-tags { align-self: stretch; }
+.mk-tags { max-width: 38%; }
+.mk-tags .chip { white-space: normal; text-align: right; }
+
+/* About 1024 px wide: a narrower side column, so the main column (questions, answers) keeps room to breathe */
+@media (min-width: 861px) and (max-width: 1180px) {
+  #view-practice .split, #view-writing .split, #view-listening .split, #view-mistakes .split { grid-template-columns: 240px minmax(0, 1fr); }
+}
 .rc-done p:last-child { margin-bottom: 0; }

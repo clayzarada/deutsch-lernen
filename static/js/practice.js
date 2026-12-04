@@ -41,6 +41,11 @@ async function loadPractice() {
   if (open) await openSet(open);
   else if (!S.currentSet) {
     const unfinished = S.sets.find(x => (x.answered || 0) < x.total);
+    if (!S.books.length) {
+      $('#p-set').innerHTML = emptyState('practice', 'Import a book first', 'Practice sets are written from your textbook\'s chapters. Add a PDF in the Library.')
+        + '<p class="center"><button data-go="library">Go to the Library</button></p>';
+      return;
+    }
     $('#p-set').innerHTML = emptyState('practice', unfinished ? 'Carry on, or make a new set' : 'Pick a chapter and generate a set',
       'Claude writes fresh exercises that match the chapter\'s vocabulary and grammar, then grades your answers with explanations.')
       + (unfinished ? `<p class="center p-continue"><button data-continue="${unfinished.id}">${icon('play')}<span>Continue “${esc(unfinished.title)}” (${unfinished.answered || 0}/${unfinished.total})</span></button></p>` : '');
@@ -205,10 +210,16 @@ const gnorm = s => (s || '').trim().toLowerCase().replace(/[.,!?;:]+$/, '');
 
 async function loadGaps() {
   await loadBooks();
-  const keep = S.gapChapterWant || $('#g-chapter').value || store.get('gapChapter') || '';
+  const keep = S.gapChapterWant || $('#g-chapter').value || store.get('gapChapter') || readingChapter();
   S.gapChapterWant = null;
   $('#g-chapter').innerHTML = chapterOptions(keep) || '<option value="">Import a book first</option>';
   $$('#g-kinds [data-kind]').forEach(b => b.classList.toggle('on', b.dataset.kind === G.kind));
+  $('#g-new').disabled = !S.books.length;
+  if (!S.books.length) {
+    $('#g-sheet').innerHTML = emptyState('practice', 'Import a book first', 'Gap-fills use real sentences from your textbook. Add a PDF in the Library.')
+      + '<p class="center"><button data-go="library">Go to the Library</button></p>';
+    return;
+  }
   if (!G.sheet) {
     $('#g-sheet').innerHTML = emptyState('practice', 'Practice with your own book',
       'Pick a chapter and press New sheet. You get real sentences from it with an article, an adjective ending or a verb form to fill in. Marked instantly, as often as you like.');

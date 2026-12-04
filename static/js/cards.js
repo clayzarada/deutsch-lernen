@@ -81,8 +81,8 @@ function emptyReview() {
   let title, text = '', buttons = '';
   if (!s.total) {
     title = 'No cards here yet';
-    text = 'Make some under <b>Browse &amp; create</b> (pick a chapter and press Generate), or turn words into cards from the Reader.';
-    buttons = '<button data-goto="browse">Make cards</button>';
+    text = '<p>Add a ready-made deck (no book or AI needed), make cards from a chapter under Browse &amp; create, or turn words into cards in the Reader.</p>';
+    buttons = '<button data-goto="library">Ready-made decks</button><button class="ghost" data-goto="browse">Make cards</button>';
   } else {
     title = R.done ? `Session complete: ${R.done} card${R.done === 1 ? '' : 's'} reviewed` : 'All caught up for now';
     const parts = [];
@@ -110,7 +110,7 @@ function renderReview() {
     box.innerHTML = emptyReview();
     $('[data-more]', box)?.addEventListener('click', () => { R.extraNew += 10; loadReview(); });
     $('[data-ahead]', box)?.addEventListener('click', () => { R.ahead = true; loadReview(); });
-    $('[data-goto]', box)?.addEventListener('click', () => cardTab('browse'));
+    $$('[data-goto]', box).forEach(b => b.addEventListener('click', () => cardTab(b.dataset.goto)));
     if (R.undo) box.insertAdjacentHTML('beforeend', undoHtml());
     $('#rv-undo')?.addEventListener('click', undoGrade);
     if (R.done) loadStats();
@@ -474,7 +474,9 @@ async function loadCardList(justAdded = 0) {
       <button class="ghost" data-practice>${icon('cards')}Practice all</button></div>`;
   const filterNote = tricky ? `<p class="pill-note filter-note">${icon('target')}Showing only tricky cards: ones you've missed ${TRICKY} or more times. Rewording them or adding a hint usually helps more than repeating them.<button class="link-btn" data-clear-filter>Show all cards</button></p>` : '';
   $('#cb-list').innerHTML = cards.length ? filterNote + bar + '<div class="card-list"></div><div class="cb-more"></div>'
-    : tricky ? filterNote + emptyState('check', 'No tricky cards', '') : emptyState('cards', 'No cards here yet', 'Pick a chapter above and press <b>Generate cards</b>, or add one by hand.');
+    : tricky ? filterNote + emptyState('check', 'No tricky cards', '') : S.books.length ? emptyState('cards', 'No cards here yet', 'Pick a chapter above and press <b>Generate cards</b>, or add one by hand.')
+      : emptyState('cards', 'No cards here yet', 'Add one by hand above, or take a ready-made deck: no book or AI needed.') + '<p class="center"><button data-lib-go>Ready-made decks</button></p>';
+  $('[data-lib-go]', $('#cb-list'))?.addEventListener('click', () => cardTab('library'));
   B.shown = 0;
   if (cards.length) moreRows();
   $('[data-clear-filter]', $('#cb-list'))?.addEventListener('click', () => { S.cardFilter = null; loadCardList(); });

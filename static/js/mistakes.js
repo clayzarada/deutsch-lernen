@@ -73,7 +73,9 @@ function render() {
         <div class="mk-line"><span class="wrong">${esc(m.wrong)}</span>${icon('right')}<span class="right">${esc(m.correct)}</span></div>
         ${m.explanation ? `<p class="small">${aiTag()} ${esc(m.explanation)}</p>` : ''}
         ${M.explain[m.id] ? `<button type="button" class="link-btn mk-explain" data-explain="${esc(M.explain[m.id].id)}" title="${esc(M.explain[m.id].title)}">${icon('page')}<span>Explain this</span><small>${esc(M.explain[m.id].title)}</small></button>` : ''}
-        <p class="muted small">${m.context ? esc(m.context) + ' · ' : ''}${SOURCE_LABEL[m.source] || esc(m.source)} · ${new Date(m.last_seen || m.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</p>
+        <div class="mk-foot"><p class="muted small grow">${m.context ? esc(m.context) + ' · ' : ''}${SOURCE_LABEL[m.source] || esc(m.source)} · ${new Date(m.last_seen || m.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</p>
+        ${learned ? '' : `<span class="mk-acts"><button type="button" class="link-btn" data-recheck="${m.id}" title="Answer its question again now, from memory">${icon('undo')}<span>Re-check now</span></button>
+          ${m.card_id ? '' : `<button type="button" class="link-btn" data-mkcard="${m.id}" title="Make a flashcard of this mistake">${icon('cards')}<span>Make a card</span></button>`}</span>`}</div>
       </div>
       <div class="mk-tags">${m.topic ? `<span class="chip">${esc(m.topic)}</span>` : ''}
         ${m.times > 1 ? `<span class="st due">${m.times}× made</span>` : ''}
@@ -81,9 +83,7 @@ function render() {
         ${m.review_step && !learned ? `<span class="st later" title="Right on ${m.review_step} of 3 separate days in Re-check">${m.review_step}/3 re-checks</span>` : ''}
         ${m.skills?.length && !learned ? `<span class="st new" title="Right on ${m.drill_days} of ${M.data.learned_days} days in the free drill">${icon('rocket')}${m.drill_days}/${M.data.learned_days} days</span>` : ''}
         ${m.learned_by === 'drill' && learned ? `<span class="st later">${icon('rocket')}learned in drills</span>` : ''}
-        ${m.learned_by === 'review' && learned ? `<span class="st later">${icon('check')}learned in re-checks</span>` : ''}
-        ${learned ? '' : `<span class="mk-acts"><button type="button" class="link-btn" data-recheck="${m.id}" title="Answer its question again now, from memory">${icon('undo')}<span>Re-check now</span></button>
-          ${m.card_id ? '' : `<button type="button" class="link-btn" data-mkcard="${m.id}" title="Make a flashcard of this mistake">${icon('cards')}<span>Make a card</span></button>`}</span>`}</div>
+        ${m.learned_by === 'review' && learned ? `<span class="st later">${icon('check')}learned in re-checks</span>` : ''}</div>
     </label>`).join('')
     : emptyState('mistake', learned ? 'Nothing marked as learned yet' : 'No mistakes to learn',
       learned ? '' : 'Mistakes from practice sets and checked textbook pages show up here automatically.');
