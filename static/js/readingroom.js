@@ -3,6 +3,7 @@
 // can read the text aloud sentence by sentence. Your own texts and AI stories live here too.
 import { aiTag } from './aitag.js';
 import { $, $$, S, api, esc, icon, busy, toast, store, registerView, isActive, confirmDialog, promptDialog, hearButton, loading, emptyState, refreshNav } from './core.js';
+import { germanVoices, sortedVoices, voicesReady, serverVoices, splitText } from './voice.js';
 import { dictEntryHtml } from './reader.js';
 
 const NEW = 0, SEEN = 1, LEARNING = 2, KNOWN = 3, IGNORED = -1;
@@ -484,11 +485,14 @@ setInterval(() => {
 const T = { playing: false, idx: 0, run: 0, rate: +(store.get('rr-rate') || 1), engine: store.get('rr-engine') || 'local', audio: null, clips: new Map() };
 
 const hasSpeech = () => !!window.speechSynthesis;
-const deVoices = () => (hasSpeech() ? speechSynthesis.getVoices().filter(v => /^de(-|_|$)/i.test(v.lang)) : []);
+const deVoices = () => sortedVoices();  // best first: Microsoft natural voices, Premium/Enhanced Mac voices, ...
 function pickVoice() {
-  const vs = deVoices(), want = store.get('rr-voice');
-  return vs.find(v => v.name === want) || vs.find(v => v.localService && /de-DE/i.test(v.lang)) || vs.find(v => v.localService) || vs[0] || null;
+  const vs = deVoices(), want = store.get('rr-voice') || S.settings.hear_voice;
+  return vs.find(v => v.name === want) || vs[0] || null;
 }
+// No German voice in this window (can happen in the Mac app): the operating system's voice reads via the server.
+T.system = false;
+if (!germanVoices().length) voicesReady().then(vs => vs.length || serverVoices()).then(v => { T.system = Array.isArray(v) && v.length > 0; if (R.text) renderTools(); });
 if (hasSpeech()) speechSynthesis.addEventListener?.('voiceschanged', () => { if (R.text) renderTools(); });
 
 function renderTools() {
@@ -497,7 +501,7 @@ function renderTools() {
   const gemini = !!S.settings.has_gemini_key;
   if (!gemini) T.engine = 'local';
   const voices = deVoices(), local = T.engine === 'local';
-  const canPlay = !local || voices.length;
+  const canPlay = !local || voices.length || T.system;
   box.innerHTML = `<div class="row wrap">
       <button type="button" id="rr-play" ${canPlay ? '' : 'disabled'}>${icon(T.playing ? 'pause' : 'play')}${T.playing ? 'Pause' : 'Read aloud'}</button>
       <button type="button" class="ghost small" id="rr-restart" ${canPlay ? '' : 'disabled'} title="Start again from the beginning">${icon('undo')}From the start</button>
@@ -507,7 +511,7 @@ function renderTools() {
       ${local && voices.length > 1 ? `<label class="rr-inline">German voice<select id="rr-voice" data-no-i18n>${voices.map(v =>
         `<option ${v.name === pickVoice()?.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>` : ''}
     </div>
-    ${local && !voices.length ? `<p class="small rr-voice-note">${icon('volume')}<span>${hasSpeech()
+    ${local && !voices.length && !T.system ? `<p class="small rr-voice-note">${icon('volume')}<span>${hasSpeech()
       ? 'No German voice is installed on this computer, so it can’t read aloud yet. On Windows: Settings → Time & language → Speech → Add voices → Deutsch (Deutschland). On a Mac: System Settings → Accessibility → Spoken Content → System voice → Manage Voices → German. Then restart the app.'
       : 'This window can’t read text aloud.'}</span>${gemini ? ' <span>You can use the Google Gemini voice instead.</span>' : ''}</p>` : ''}`;
 }
@@ -541,12 +545,17 @@ function done(run) {
   speakNext(run);
 }
 
-async function geminiClip(i) {
-  if (!T.clips.has(i)) {
-    T.clips.set(i, api('/speak', { method: 'POST', body: { text: R.sents[i].slice(0, 600) } })
-      .then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(err => { T.clips.delete(i); throw err; }));
+// A clip of sentence i from Gemini, or from the computer's voice on the server when the window has none.
+async function audioClip(i) {
+  const system = T.engine !== 'gemini';
+  const key = (system ? 's' : 'g') + i;
+  if (!T.clips.has(key)) {
+    const req = system ? api('/voice/local', { method: 'POST', body: { text: R.sents[i].slice(0, 600) } })
+      : api('/speak', { method: 'POST', body: { text: R.sents[i].slice(0, 600) } });
+    T.clips.set(key, req
+      .then(r => r.blob()).then(b => URL.createObjectURL(b)).catch(err => { T.clips.delete(key); throw err; }));
   }
-  return T.clips.get(i);
+  return T.clips.get(key);
 }
 
 async function speakNext(run) {
@@ -555,10 +564,10 @@ async function speakNext(run) {
   if (T.idx >= R.sents.length) { T.idx = 0; stopSpeech(); $$('#rr-text .rr-s.speaking').forEach(x => x.classList.remove('speaking')); return; }
   highlight(T.idx);
   const text = R.sents[T.idx];
-  if (T.engine === 'gemini') {
+  if (T.engine === 'gemini' || (!deVoices().length && T.system)) {
     try {
-      const url = await geminiClip(T.idx);
-      if (T.idx + 1 < R.sents.length) geminiClip(T.idx + 1).catch(() => {});
+      const url = await audioClip(T.idx);
+      if (T.idx + 1 < R.sents.length) audioClip(T.idx + 1).catch(() => {});
       if (run !== T.run) return;
       T.audio = new Audio(url);
       T.audio.playbackRate = T.rate;
@@ -567,14 +576,22 @@ async function speakNext(run) {
     } catch (err) { toast(err.message, 'error'); stopSpeech(); }
     return;
   }
-  const u = new SpeechSynthesisUtterance(text.replace(/…/g, ' '));
-  u.lang = 'de-DE';
+  // A long sentence is read in pieces: Chrome cuts a voice off after about 15 seconds.
+  const pieces = splitText(text);
   const v = pickVoice();
-  if (v) { u.voice = v; u.lang = v.lang; }
-  u.rate = T.rate;
-  u.onend = () => done(run);
-  u.onerror = e => { if (run === T.run && e.error !== 'interrupted' && e.error !== 'canceled') { toast('The voice stopped: ' + e.error, 'error'); stopSpeech(); } };
-  speechSynthesis.speak(u);
+  T.utters = [];  // kept referenced until they end (Chrome drops callbacks of collected utterances)
+  pieces.forEach((piece, k) => {
+    const u = new SpeechSynthesisUtterance(piece);
+    u.lang = 'de-DE';
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = T.rate;
+    if (k === pieces.length - 1) u.onend = () => done(run);
+    u.onerror = e => { if (run === T.run && e.error !== 'interrupted' && e.error !== 'canceled') { toast('The voice stopped: ' + e.error, 'error'); stopSpeech(); } };
+    T.utters.push(u);
+    speechSynthesis.speak(u);
+  });
+  if (!pieces.length) done(run);
+  else if (speechSynthesis.paused) speechSynthesis.resume();
 }
 
 $('#rr-box').addEventListener('click', e => {

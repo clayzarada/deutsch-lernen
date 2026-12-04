@@ -437,11 +437,21 @@
         <p class="muted small" id="quick-note">Quick tasks: word look-ups, explanations, marking typed answers, flashcards, mistake drills, imports, linking mistakes, daily plans and short readings. Practice sets, essays, listening scripts, the coach and checking scanned pages always use the model above.</p>
         <label class="check"><input id="s-web" type="checkbox"> Let the coach search the web for real videos and articles</label>
       </div>
+      <div class="panel" id="hear-panel">
+        <h2>Pronunciation <span class="muted small">(the “Hear it” buttons)</span></h2>
+        <p class="muted small">Words and sentences are read aloud by your computer’s own German voice: instant, free and offline. Nothing to set up.</p>
+        <div class="two">
+          <label>German voice<select id="s-hear-voice"></select></label>
+          <label>Speed<select id="s-hear-rate"><option value="normal">Normal</option><option value="slow">Slow</option></select></label>
+        </div>
+        <div class="row wrap"><button type="button" id="s-hear-test" class="ghost small" data-icon="volume"><span>Test</span></button><span id="hear-note" class="muted small grow"></span></div>
+        <label class="check"><input id="s-hear-gemini" type="checkbox"> Use the Google Gemini voice for “Hear it” instead (needs a Gemini key; slower, online)</label>
+      </div>
       <div class="panel">
-        <h2>Google Gemini <span class="muted small">(listening episodes and pronunciation)</span></h2>
+        <h2>Google Gemini <span class="muted small">(optional: podcast-style listening episodes)</span></h2>
         <label><span>Gemini API key <span id="gkey-state"></span></span>
           <input id="s-gkey" type="password" autocomplete="off" placeholder="Paste your key from aistudio.google.com/apikey"></label>
-        <p class="muted small">Free to create at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Stored only in the <code>.env</code> file, like the Claude key.</p>
+        <p class="muted small">Only needed for listening episodes, which Google’s voices read like a podcast. Free to create at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Stored only in the <code>.env</code> file, like the Claude key.</p>
         <div class="two">
           <label>Voice model<select id="s-tts-model">
             <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS · best</option>
@@ -451,7 +461,7 @@
           <label>Voice 1<select id="s-voice-a"></select></label>
           <label>Voice 2<select id="s-voice-b"></select></label>
         </div>
-        <button type="button" id="s-voice-test" class="ghost small" data-icon="volume"><span>Test voice 1</span></button>
+        <button type="button" id="s-voice-test" class="ghost small" data-icon="volume"><span>Test Gemini voice 1</span></button>
       </div>
       <div class="panel">
         <h2>About you</h2>

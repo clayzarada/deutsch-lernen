@@ -12,7 +12,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import (account, ai, cloud, dataexport, surveys, anki, ankiimport, backup, lessons, leveltest, course, db, decl, dictionary, grammar, known, levels, mistakelink, packs, pagecheck, pdfs, planner, readingroom, srs, textwork, tts,
+from . import (account, ai, cloud, localvoice, dataexport, surveys, anki, ankiimport, backup, lessons, leveltest, course, db, decl, dictionary, grammar, known, levels, mistakelink, packs, pagecheck, pdfs, planner, readingroom, srs, textwork, tts,
                update, usage, verbs, wordorder, wordtrain, writing)
 from .verbcourse import VERBS_COURSE
 from . import mistakereview
@@ -1079,6 +1079,21 @@ def speak(body: dict):
     if not text:
         raise HTTPException(400, "Nothing to read.")
     return FileResponse(tts.speak(text), media_type="audio/wav")
+
+
+@app.get("/api/voice/local")
+def local_voice_info():
+    """The computer's own German voices the server can render (the fallback when the window has none)."""
+    return localvoice.info()
+
+
+@app.post("/api/voice/local")
+def local_voice_say(body: dict):
+    try:
+        path = localvoice.speak(str(body.get("text") or ""), str(body.get("voice") or ""), bool(body.get("slow")))
+    except localvoice.LocalVoiceError as e:
+        raise HTTPException(400 if str(e) == "Nothing to read." else 503, str(e))
+    return FileResponse(path, media_type="audio/wav")
 
 
 # ---------- Mistake Book ----------

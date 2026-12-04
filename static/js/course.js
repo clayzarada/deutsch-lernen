@@ -1,6 +1,6 @@
 // The built-in course, A1 to B1: the lessons grouped by level, each lesson as four steps (words, dialogue, grammar,
 // quiz), and a level test at the end of each level.
-import { $, S, api, esc, icon, md, busy, toast, loading, registerView, show, refreshNav, isActive } from './core.js';
+import { $, S, api, esc, icon, md, busy, toast, loading, registerView, show, refreshNav, isActive, hearButton } from './core.js';
 
 const STEPS = [['words', 'Words'], ['dialogue', 'Dialogue'], ['grammar', 'Grammar'], ['quiz', 'Quiz']];
 const C = { overview: null, lesson: null, test: null, step: 'words', qi: 0, results: [], answered: null, english: false,
@@ -16,23 +16,8 @@ async function loadCourse() {
   renderList();
 }
 
-// ---------- speaking (the computer's own German voice; quietly does nothing without one) ----------
-function germanVoice() {
-  const vs = window.speechSynthesis?.getVoices() || [];
-  return vs.find(v => v.lang === 'de-DE') || vs.find(v => v.lang?.startsWith('de'));
-}
-function say(text) {
-  if (!window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance(text.replace(/…|\.\.\./g, ' '));
-  u.lang = 'de-DE';
-  const v = germanVoice();
-  if (v) u.voice = v;
-  u.rate = 0.9;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
-}
-const canSpeak = () => !!window.speechSynthesis;
-const hear = text => canSpeak() ? `<button class="icon-btn hear" data-say="${esc(text)}" title="Hear it">${icon('volume')}</button>` : '';
+// ---------- speaking: the "Hear it" buttons use the computer's own German voice (see voice.js) ----------
+const hear = text => hearButton(text);
 
 // ---------- the list, one section per level ----------
 function levelHtml(lv, o) {
@@ -73,8 +58,7 @@ function renderList() {
 }
 
 $('#course-box').addEventListener('click', e => {
-  const s = e.target.closest('[data-say]');
-  if (s) return say(s.dataset.say);
+  if (e.target.closest('[data-hear]')) return;  // core.js plays it
   const row = e.target.closest('[data-lesson]');
   if (row) return openLesson(row.dataset.lesson).catch(err => toast(err.message, 'error'));
   const tr = e.target.closest('[data-test]');

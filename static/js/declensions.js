@@ -1,7 +1,8 @@
 // Grammar courses: Declensions (a journey across "planets") and Verbs (Alexander's march across a map), each with a
 // lesson, charts, a drill, a reading, flashcards and a checkpoint per stage, plus free practice (smart drill, sprints,
 // tables). Both run on this one page: COURSES says what differs, the server's course kit (app/coursekit.py) does the rest.
-import { $, $$, S, api, esc, icon, store, toast, busy, registerView, refreshNav, isActive, show, altCombo } from './core.js';
+import { $, $$, S, api, esc, icon, store, toast, busy, registerView, refreshNav, isActive, show, altCombo, sayLocally } from './core.js';
+import { voicesReady, serverVoices } from './voice.js';
 import { ALEXMAP } from './alexmap.js';
 import { aiTag } from './aitag.js';
 
@@ -943,9 +944,9 @@ function numSideClick(e) {
   renderNumSide();
   numRunner.start().catch(err => toast(err.message, 'error'));
 }
-$('#dc-side').addEventListener('change', e => {
+$('#dc-side').addEventListener('change', async e => {
   if (e.target.id !== 'num-listen') return;
-  if (e.target.checked && !germanVoice()) {
+  if (e.target.checked && !(await voicesReady()).length && !(await serverVoices()).length) {
     e.target.checked = false;
     return toast('No German voice is installed on this computer. Add one in your system settings (Windows: Time & language > Speech), then try again.', 'error');
   }
@@ -956,17 +957,8 @@ $('#dc-side').addEventListener('change', e => {
   $('.dc-input', numRunner.box)?.focus();
 });
 
-// Listening uses the computer's own German voice: free and offline.
-const germanVoice = () => ('speechSynthesis' in window ? speechSynthesis.getVoices().find(v => /^de([-_]|$)/i.test(v.lang)) : null);
-if ('speechSynthesis' in window) speechSynthesis.getVoices();  // the list loads in the background
-function say(text) {
-  const v = germanVoice();
-  if (!v) return;
-  const u = new SpeechSynthesisUtterance(text);
-  Object.assign(u, { voice: v, lang: v.lang, rate: 0.9 });
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
-}
+// Listening uses the computer's own German voice (voice.js): free and offline.
+const say = text => sayLocally(text);
 function listenPrompt() {
   const R = numRunner, q = R.q;
   if (!NM.listen || !q?.speak || q.speak !== q.prompt || R.phase === 'feedback') return;
