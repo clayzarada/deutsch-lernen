@@ -2,6 +2,7 @@
 over to the next study day, and the coach sees which kinds keep being skipped."""
 import datetime as dt
 import json
+import re
 
 import pytest
 
@@ -176,7 +177,7 @@ def test_skip_counts_in_context_and_quick_plan_shrinks_writing(client, monkeypat
     blocks = client.post("/api/plan/quick", json={"minutes": 120}).json()["blocks"]
     w = next(b for b in blocks if b["kind"] == "writing")
     assert w["target_writings"] == 1 and w["minutes"] == 8 and "skipped 4 times" in w["why"]
-    assert "40 Wörter" in w["instructions"]
+    assert re.search(r"etwa \d+ Wörter", w["instructions"])  # which task comes up depends on the date
 
     db.ex("DELETE FROM plans WHERE date<?", (db.today(),))
     w = next(b for b in client.post("/api/plan/quick", json={"minutes": 120}).json()["blocks"] if b["kind"] == "writing")
