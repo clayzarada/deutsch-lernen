@@ -81,6 +81,7 @@ def main():
         webview.settings["ALLOW_DOWNLOADS"] = True  # Anki export and "PDF with my answers"
         webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True  # videos and resources open in Safari/Chrome
         webview.create_window("Deutsch lernen", url, width=1440, height=920, min_size=(900, 600), js_api=MacBridge(),
+                              text_select=True,  # pywebview blocks selecting text unless told otherwise
                               background_color="#141312" if system_is_dark() else "#f5f3ef")  # --bg in style.css
         webview.start(private_mode=False, storage_path=str(SUPPORT / "window"))
         server.should_exit = True

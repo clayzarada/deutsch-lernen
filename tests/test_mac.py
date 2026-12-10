@@ -96,3 +96,12 @@ def test_mac_update_helper_never_loses_the_app(tmp_path, case):
     else:
         assert (app / "Contents" / "old").read_text() == "old", "the installed app was damaged"
         assert "update:" in (tmp_path / "app.log").read_text()
+
+
+def test_mac_window_allows_text_selection():
+    """pywebview's text_select defaults to False, which makes the PDF reader and readings unselectable."""
+    import ast
+    tree = ast.parse((Path(__file__).resolve().parent.parent / "launch_mac.py").read_text(encoding="utf-8"))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "create_window"]
+    assert calls and all(any(k.arg == "text_select" and getattr(k.value, "value", None) is True for k in c.keywords) for c in calls)
+
